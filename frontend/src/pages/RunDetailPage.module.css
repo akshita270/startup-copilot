@@ -8,7 +8,7 @@
 .header {
   background: var(--bg-secondary);
   border-bottom: 1px solid var(--border);
-  padding: 16px 24px;
+  padding: 12px 16px;
 }
 
 .headerInner {
@@ -16,17 +16,18 @@
   margin: 0 auto;
   display: flex;
   align-items: center;
-  gap: 20px;
+  gap: 12px;
   flex-wrap: wrap;
 }
 
 .ideaInfo {
   flex: 1;
   text-align: center;
+  min-width: 150px;
 }
 
 .ideaName {
-  font-size: 20px;
+  font-size: 18px;
   font-weight: 800;
   color: var(--text-primary);
   letter-spacing: -0.03em;
@@ -38,6 +39,7 @@
   justify-content: center;
   gap: 10px;
   margin-top: 5px;
+  flex-wrap: wrap;
 }
 
 .domainBadge {
@@ -62,7 +64,7 @@
 .tabsBar {
   background: var(--bg-secondary);
   border-bottom: 1px solid var(--border);
-  padding: 0 24px;
+  padding: 0 16px;
   position: sticky;
   top: 60px;
   z-index: 10;
@@ -74,18 +76,24 @@
   display: flex;
   gap: 2px;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.tabsInner::-webkit-scrollbar {
+  display: none;
 }
 
 .tab {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 12px 18px;
+  padding: 12px 14px;
   background: none;
   border: none;
   border-bottom: 2px solid transparent;
   color: var(--text-muted);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
   cursor: pointer;
   transition: all 0.15s ease;
@@ -103,13 +111,13 @@
 .content {
   max-width: 1100px;
   margin: 0 auto;
-  padding: 24px;
+  padding: 16px;
   width: 100%;
   flex: 1;
 }
 
 .emptyState {
-  padding: 60px;
+  padding: 40px 20px;
   text-align: center;
   color: var(--text-muted);
   font-size: 14px;
@@ -125,6 +133,8 @@
   min-height: calc(100vh - 60px);
   color: var(--text-muted);
   font-size: 14px;
+  padding: 20px;
+  text-align: center;
 }
 
 .errorPage {
@@ -143,7 +153,8 @@
 .downloadGroup {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 .spin {
@@ -152,4 +163,35 @@
 
 @keyframes spin {
   to { transform: rotate(360deg); }
+}
+
+/* ── Mobile ───────────────────────────────────────────── */
+@media (max-width: 600px) {
+  .headerInner {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .ideaInfo {
+    text-align: left;
+  }
+
+  .ideaMeta {
+    justify-content: flex-start;
+  }
+
+  .downloadGroup {
+    justify-content: stretch;
+  }
+
+  .downloadGroup button {
+    flex: 1;
+    justify-content: center;
+  }
+
+  .tab {
+    padding: 10px 10px;
+    font-size: 12px;
+  }
 }

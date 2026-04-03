@@ -9,7 +9,7 @@
   flex-direction: column;
   align-items: center;
   text-align: center;
-  padding: 32px 24px 32px;
+  padding: 32px 16px 32px;
   max-width: 1000px;
   margin: 0 auto;
   width: 100%;
@@ -31,7 +31,7 @@
 }
 
 .heroTitle {
-  font-size: clamp(38px, 6vw, 62px);
+  font-size: clamp(28px, 6vw, 62px);
   font-weight: 800;
   color: var(--text-primary);
   line-height: 1.1;
@@ -40,11 +40,11 @@
 }
 
 .heroSub {
-  font-size: 18px;
+  font-size: 16px;
   color: var(--text-secondary);
   line-height: 1.7;
   max-width: 580px;
-  margin-bottom: 40px;
+  margin-bottom: 32px;
 }
 
 /* ── Input form ───────────────────────────────────────── */
@@ -65,6 +65,7 @@
   padding: 6px 6px 6px 16px;
   gap: 10px;
   transition: border-color 0.2s ease;
+  flex-wrap: wrap;
 }
 
 .inputWrap:focus-within {
@@ -79,6 +80,7 @@
 
 .input {
   flex: 1;
+  min-width: 120px;
   background: none;
   border: none;
   outline: none;
@@ -138,7 +140,7 @@
 }
 
 .ideasTitle {
-  font-size: 22px;
+  font-size: 20px;
   font-weight: 700;
   color: var(--text-primary);
   margin-bottom: 4px;
@@ -221,13 +223,13 @@
 
 /* ── Agents section ───────────────────────────────────── */
 .agentsSection {
-  padding: 60px 0;
+  padding: 40px 0;
   border-top: 1px solid var(--border-subtle);
   background: var(--bg-secondary);
 }
 
 .sectionTitle {
-  font-size: 26px;
+  font-size: 22px;
   font-weight: 700;
   color: var(--text-primary);
   text-align: center;
@@ -238,7 +240,7 @@
   text-align: center;
   color: var(--text-muted);
   font-size: 14px;
-  margin-bottom: 32px;
+  margin-bottom: 24px;
 }
 
 .agentsRow {
@@ -285,4 +287,55 @@
 .agentArrow {
   color: var(--text-muted);
   margin: 0 2px;
+}
+
+/* ── Mobile ───────────────────────────────────────────── */
+@media (max-width: 600px) {
+  .hero {
+    padding: 24px 16px;
+  }
+
+  .heroSub {
+    font-size: 14px;
+  }
+
+  .inputWrap {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 12px;
+    gap: 10px;
+  }
+
+  .inputIcon {
+    display: none;
+  }
+
+  .input {
+    font-size: 16px;
+    padding: 4px 0;
+  }
+
+  .submitBtn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .ideasGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .ctaRow {
+    flex-direction: column;
+    align-items: stretch;
+    text-align: center;
+  }
+
+  .ctaRow button {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .agentArrow {
+    display: none;
+  }
 }

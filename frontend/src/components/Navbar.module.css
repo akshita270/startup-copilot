@@ -10,11 +10,11 @@
 .inner {
   max-width: 1200px;
   margin: 0 auto;
-  padding: 0 24px;
+  padding: 0 16px;
   height: 60px;
   display: flex;
   align-items: center;
-  gap: 32px;
+  gap: 16px;
 }
 
 .logo {
@@ -33,6 +33,7 @@
   align-items: center;
   justify-content: center;
   box-shadow: 0 0 16px var(--accent-glow);
+  flex-shrink: 0;
 }
 
 .logoText {
@@ -66,7 +67,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 14px;
+  padding: 6px 12px;
   border-radius: 8px;
   font-size: 14px;
   font-weight: 500;
@@ -89,8 +90,13 @@
 .rightGroup {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   margin-left: auto;
+}
+
+.newBlueprintBtn {
+  padding: 8px 14px;
+  font-size: 13px;
 }
 
 .avatar {
@@ -129,4 +135,23 @@
   background: rgba(239, 68, 68, 0.1);
   border-color: #ef4444;
   color: #ef4444;
+}
+
+/* ── Mobile ───────────────────────────────────────────── */
+@media (max-width: 480px) {
+  .logoBadge {
+    display: none;
+  }
+
+  .link span {
+    display: none;
+  }
+
+  .link {
+    padding: 6px 10px;
+  }
+
+  .newBlueprintBtn {
+    display: none;
+  }
 }
