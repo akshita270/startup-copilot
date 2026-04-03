@@ -1,0 +1,95 @@
+from supabase import create_client, Client
+from config import get_settings
+from typing import Optional, Any
+import json
+
+
+def get_supabase() -> Client:
+    settings = get_settings()
+    return create_client(settings.supabase_url, settings.supabase_service_key)
+
+
+async def save_run(
+    domain: str,
+    selected_idea: dict,
+    agent_outputs: dict,
+    user_id: Optional[str] = None,
+    status: str = "completed"
+) -> Optional[dict]:
+    """Save a pipeline run to Supabase, tied to a specific user."""
+    try:
+        client = get_supabase()
+        data = {
+            "domain": domain,
+            "selected_idea": json.dumps(selected_idea),
+            "agent_outputs": json.dumps(agent_outputs),
+            "status": status,
+        }
+        if user_id:
+            data["user_id"] = user_id
+        result = client.table("runs").insert(data).execute()
+        return result.data[0] if result.data else None
+    except Exception as e:
+        print(f"[DB] Error saving run: {e}")
+        return None
+
+
+async def update_run(run_id: str, updates: dict) -> Optional[dict]:
+    """Update an existing run record."""
+    try:
+        client = get_supabase()
+        # Serialize nested dicts to JSON strings
+        serialized = {}
+        for k, v in updates.items():
+            serialized[k] = json.dumps(v) if isinstance(v, (dict, list)) else v
+        result = client.table("runs").update(serialized).eq("id", run_id).execute()
+        return result.data[0] if result.data else None
+    except Exception as e:
+        print(f"[DB] Error updating run: {e}")
+        return None
+
+
+async def get_runs(limit: int = 20, user_id: Optional[str] = None) -> list:
+    """Fetch recent runs from Supabase, optionally filtered by user."""
+    try:
+        client = get_supabase()
+        query = (
+            client.table("runs")
+            .select("id, domain, selected_idea, status, created_at")
+            .order("created_at", desc=True)
+            .limit(limit)
+        )
+        if user_id:
+            query = query.eq("user_id", user_id)
+        result = query.execute()
+        rows = result.data or []
+        # Parse JSON strings back to dicts
+        for row in rows:
+            if isinstance(row.get("selected_idea"), str):
+                try:
+                    row["selected_idea"] = json.loads(row["selected_idea"])
+                except Exception:
+                    pass
+        return rows
+    except Exception as e:
+        print(f"[DB] Error fetching runs: {e}")
+        return []
+
+
+async def get_run_by_id(run_id: str) -> Optional[dict]:
+    """Fetch a single run with full agent outputs."""
+    try:
+        client = get_supabase()
+        result = client.table("runs").select("*").eq("id", run_id).single().execute()
+        row = result.data
+        if row:
+            for field in ("selected_idea", "agent_outputs"):
+                if isinstance(row.get(field), str):
+                    try:
+                        row[field] = json.loads(row[field])
+                    except Exception:
+                        pass
+        return row
+    except Exception as e:
+        print(f"[DB] Error fetching run {run_id}: {e}")
+        return None

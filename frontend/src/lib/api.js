@@ -1,0 +1,94 @@
+import { supabase } from "./supabase";
+
+const BASE_URL = (import.meta.env.VITE_API_URL || "http://localhost:8000").replace(/\/$/, "");
+
+// Build headers with the current Supabase JWT
+async function authHeaders(extra = {}) {
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+  const token = session?.access_token;
+  if (!token) throw new Error("Not authenticated");
+  return {
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${token}`,
+    ...extra,
+  };
+}
+
+export const api = {
+  async generateIdeas(domain) {
+    const headers = await authHeaders();
+    const res = await fetch(`${BASE_URL}/api/generate-ideas`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ domain }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ detail: "Unknown error" }));
+      throw new Error(err.detail || "Failed to generate ideas");
+    }
+    return res.json();
+  },
+
+  // Returns a raw Response for SSE streaming
+  async runPipeline(domain, selectedIdea, runId = null) {
+    const headers = await authHeaders();
+    return fetch(`${BASE_URL}/api/run-pipeline`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ domain, selected_idea: selectedIdea, run_id: runId }),
+    });
+  },
+
+  async regenerateAgent(agentName, runId, context) {
+    const headers = await authHeaders();
+    const res = await fetch(`${BASE_URL}/api/regenerate`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ agent_name: agentName, run_id: runId, context }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ detail: "Unknown error" }));
+      throw new Error(err.detail || "Failed to regenerate");
+    }
+    return res.json();
+  },
+
+  // Download a protected POST endpoint and return a blob object URL
+  async downloadFile(endpoint) {
+    const headers = await authHeaders();
+    const res = await fetch(`${BASE_URL}${endpoint}`, {
+      method: "POST",
+      headers,
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ detail: "Download failed" }));
+      throw new Error(err.detail || "Download failed");
+    }
+    const blob = await res.blob();
+    return URL.createObjectURL(blob);
+  },
+
+  getPptxEndpoint(runId) {
+    return `/api/generate-pptx/${runId}`;
+  },
+
+  getPdfEndpoint(runId) {
+    return `/api/generate-pdf/${runId}`;
+  },
+
+  async getRuns() {
+    const headers = await authHeaders();
+    const res = await fetch(`${BASE_URL}/api/runs`, { headers });
+    if (!res.ok) throw new Error("Failed to fetch runs");
+    return res.json();
+  },
+
+  async getRun(runId) {
+    const headers = await authHeaders();
+    const res = await fetch(`${BASE_URL}/api/runs/${runId}`, { headers });
+    if (!res.ok) throw new Error("Run not found");
+    return res.json();
+  },
+};
