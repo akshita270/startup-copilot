@@ -19,7 +19,7 @@ async def chat_completion(
     user_prompt: str,
     temperature: float = 0.7,
     max_tokens: int = 4096,
-    retries: int = 3,
+    retries: int = 5,
 ) -> str:
     """
     Call Groq chat completion with retry + exponential backoff.
@@ -29,7 +29,7 @@ async def chat_completion(
 
     def _call():
         response = client.chat.completions.create(
-            model="llama-3.3-70b-versatile",
+            model="llama-3.1-8b-instant",
             messages=[
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_prompt},
@@ -46,7 +46,7 @@ async def chat_completion(
         except Exception as e:
             err = str(e).lower()
             if "rate_limit" in err or "429" in err:
-                wait = 2 ** (attempt + 1)
+                wait = 5 * (attempt + 1)
                 print(f"[Groq] Rate limit hit, waiting {wait}s (attempt {attempt+1})")
                 await asyncio.sleep(wait)
             elif attempt < retries - 1:
