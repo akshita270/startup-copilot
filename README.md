@@ -166,3 +166,7 @@ After the pipeline, a **PPTX Generator** converts Slide 7's output into a downlo
 | GET    | `/api/runs`                 | List run history                   |
 | GET    | `/api/runs/{id}`            | Get single run with full outputs   |
 | GET    | `/health`                   | Health check                       |
+
+📝 Read the full blog → https://akshitajain.hashnode.dev/how-i-built-a-7-agent-ai-pipeline-that-generates-a-startup-blueprint-in-minutes
+
+
