@@ -53,7 +53,6 @@ async def run_pipeline_job(job: dict, redis) -> None:
         selected_idea=selected_idea,
         run_id=run_id,
         user_id=user_id,
-        trace=trace,
     )
 
     agent_outputs: dict = {}
