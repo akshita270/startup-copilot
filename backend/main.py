@@ -16,7 +16,7 @@ from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
 
 from config import get_settings
-from database import save_run, get_runs, get_run_by_id, update_run, get_agent_metrics
+from database import save_run, get_runs, get_run_by_id, update_run, get_agent_metrics, get_pipeline_run_count, get_daily_request_counts
 from auth import get_current_user_id
 from agents.idea_agent import run_idea_agent
 from agents.market_agent import run_market_agent
@@ -395,7 +395,18 @@ async def agent_metrics(user_id: str = Depends(get_current_user_id)):
     # Sort by known agent order
     order = ["market_research", "competitor", "revenue_model", "mvp_plan", "synthesis", "pitch_deck"]
     result.sort(key=lambda x: order.index(x["agent"]) if x["agent"] in order else 99)
-    return {"metrics": result, "total_rows": len(rows)}
+
+    pipeline_runs, daily = await asyncio.gather(
+        get_pipeline_run_count(),
+        get_daily_request_counts(),
+    )
+
+    return {
+        "metrics": result,
+        "total_rows": len(rows),
+        "pipeline_runs": pipeline_runs,
+        "daily_requests": daily,
+    }
 
 
 @app.get("/api/runs")

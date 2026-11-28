@@ -39,7 +39,7 @@
 
 .summaryRow {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 1rem;
   margin-bottom: 2rem;
 }
@@ -73,9 +73,95 @@
   margin-bottom: 1.5rem;
 }
 
+.section {
+  margin-bottom: 2rem;
+}
+
+.sectionTitle {
+  font-size: 1rem;
+  font-weight: 600;
+  color: #c0bfff;
+  margin: 0 0 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-size: 0.75rem;
+}
+
+.chartBox {
+  background: #13131c;
+  border: 1px solid #2a2a3a;
+  border-radius: 12px;
+  padding: 1.5rem 1rem 1rem;
+}
+
+.chartWrap {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.4rem;
+  height: 120px;
+  overflow-x: auto;
+}
+
+.chartCol {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: 1;
+  min-width: 32px;
+}
+
+.chartBarOuter {
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  width: 100%;
+}
+
+.chartBar {
+  width: 100%;
+  background: #7c6fcd;
+  border-radius: 3px 3px 0 0;
+  min-height: 2px;
+  transition: height 0.3s;
+}
+
+.chartDate {
+  font-size: 0.6rem;
+  color: #666;
+  margin-top: 4px;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+}
+
+.chartCount {
+  font-size: 0.65rem;
+  color: #888;
+  margin-top: 2px;
+}
+
+.rateBarWrap {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.rateBar {
+  height: 6px;
+  border-radius: 3px;
+  min-width: 2px;
+  transition: width 0.3s;
+}
+
+.rateLabel {
+  font-size: 0.8rem;
+  color: #888;
+  white-space: nowrap;
+  min-width: 32px;
+}
+
 .tableHeader {
   display: grid;
-  grid-template-columns: 2fr 0.75fr 1fr 1.5fr 1fr;
+  grid-template-columns: 1.75fr 0.6fr 1fr 1fr 1fr 0.9fr;
   padding: 0.75rem 1.25rem;
   background: #1a1a2e;
   font-size: 0.75rem;
@@ -88,7 +174,7 @@
 
 .tableRow {
   display: grid;
-  grid-template-columns: 2fr 0.75fr 1fr 1.5fr 1fr;
+  grid-template-columns: 1.75fr 0.6fr 1fr 1fr 1fr 0.9fr;
   padding: 1rem 1.25rem;
   border-bottom: 1px solid #1e1e2e;
   align-items: center;
@@ -106,25 +192,6 @@
 .cell {
   color: #c0bfff;
   font-size: 0.9rem;
-}
-
-.barWrap {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.bar {
-  height: 6px;
-  border-radius: 3px;
-  min-width: 4px;
-  transition: width 0.3s;
-}
-
-.barLabel {
-  font-size: 0.8rem;
-  color: #888;
-  white-space: nowrap;
 }
 
 .empty {
@@ -160,8 +227,6 @@
 
 @media (max-width: 640px) {
   .summaryRow { grid-template-columns: repeat(2, 1fr); }
-  .tableHeader, .tableRow {
-    grid-template-columns: 1fr 1fr;
-    gap: 0.5rem;
-  }
+  .tableHeader { display: none; }
+  .tableRow { grid-template-columns: 1fr 1fr; gap: 0.5rem; }
 }

@@ -20,12 +20,12 @@ const AGENT_LABELS = {
   pitch_deck: "Pitch Deck",
 };
 
-function SuccessBadge({ rate }) {
-  const color = rate >= 90 ? "#10b981" : rate >= 70 ? "#f59e0b" : "#ef4444";
+function RateBar({ value, color }) {
   return (
-    <span style={{ color, fontWeight: 700, fontSize: "1.1rem" }}>
-      {rate}%
-    </span>
+    <div className={styles.rateBarWrap}>
+      <div className={styles.rateBar} style={{ width: `${value}%`, background: color }} />
+      <span className={styles.rateLabel}>{value}%</span>
+    </div>
   );
 }
 
@@ -33,9 +33,31 @@ function LatencyBar({ ms, max }) {
   const pct = Math.min((ms / max) * 100, 100);
   const color = ms < 5000 ? "#10b981" : ms < 15000 ? "#f59e0b" : "#ef4444";
   return (
-    <div className={styles.barWrap}>
-      <div className={styles.bar} style={{ width: `${pct}%`, background: color }} />
-      <span className={styles.barLabel}>{(ms / 1000).toFixed(1)}s</span>
+    <div className={styles.rateBarWrap}>
+      <div className={styles.rateBar} style={{ width: `${pct}%`, background: color }} />
+      <span className={styles.rateLabel}>{(ms / 1000).toFixed(1)}s</span>
+    </div>
+  );
+}
+
+function DailyChart({ data }) {
+  if (!data || data.length === 0) return <div className={styles.empty}>No request data yet.</div>;
+  const max = Math.max(...data.map(d => d.count), 1);
+  return (
+    <div className={styles.chartWrap}>
+      {data.map(d => (
+        <div key={d.date} className={styles.chartCol}>
+          <div className={styles.chartBarOuter}>
+            <div
+              className={styles.chartBar}
+              style={{ height: `${Math.round((d.count / max) * 100)}%` }}
+              title={`${d.count} requests`}
+            />
+          </div>
+          <div className={styles.chartDate}>{d.date.slice(5)}</div>
+          <div className={styles.chartCount}>{d.count}</div>
+        </div>
+      ))}
     </div>
   );
 }
@@ -43,6 +65,8 @@ function LatencyBar({ ms, max }) {
 export default function EvalsPage() {
   const [metrics, setMetrics] = useState([]);
   const [total, setTotal] = useState(0);
+  const [pipelineRuns, setPipelineRuns] = useState(0);
+  const [daily, setDaily] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [lastRefresh, setLastRefresh] = useState(null);
@@ -54,6 +78,8 @@ export default function EvalsPage() {
       const data = await api.getMetrics();
       setMetrics(data.metrics || []);
       setTotal(data.total_rows || 0);
+      setPipelineRuns(data.pipeline_runs || 0);
+      setDaily(data.daily_requests || []);
       setLastRefresh(new Date().toLocaleTimeString());
     } catch (e) {
       setError(e.message);
@@ -65,10 +91,11 @@ export default function EvalsPage() {
   useEffect(() => { load(); }, []);
 
   const maxLatency = Math.max(...metrics.map(m => m.avg_latency_ms), 1);
-  const totalRuns = metrics.reduce((s, m) => s + m.total_runs, 0) / (metrics.length || 1);
   const overallSuccess = metrics.length
     ? Math.round(metrics.reduce((s, m) => s + m.success_rate, 0) / metrics.length)
     : 0;
+  const overallFailure = 100 - overallSuccess;
+  const totalErrors = metrics.reduce((s, m) => s + m.error_count, 0);
 
   return (
     <div className={styles.page}>
@@ -76,7 +103,7 @@ export default function EvalsPage() {
         <div>
           <h1 className={styles.title}>Agent Eval Dashboard</h1>
           <p className={styles.subtitle}>
-            {total} total runs tracked · Last updated {lastRefresh || "—"}
+            {total} agent runs · {pipelineRuns} pipeline runs · Last updated {lastRefresh || "—"}
           </p>
         </div>
         <button className={styles.refreshBtn} onClick={load} disabled={loading}>
@@ -87,64 +114,87 @@ export default function EvalsPage() {
       {/* Summary cards */}
       <div className={styles.summaryRow}>
         <div className={styles.card}>
-          <div className={styles.cardLabel}>Overall Success Rate</div>
+          <div className={styles.cardLabel}>Total Pipeline Runs</div>
+          <div className={styles.cardValue}>{pipelineRuns}</div>
+        </div>
+        <div className={styles.card}>
+          <div className={styles.cardLabel}>Success Rate</div>
           <div className={styles.cardValue} style={{ color: overallSuccess >= 80 ? "#10b981" : "#f59e0b" }}>
             {overallSuccess}%
           </div>
         </div>
         <div className={styles.card}>
-          <div className={styles.cardLabel}>Total Agent Runs</div>
+          <div className={styles.cardLabel}>Failure Rate</div>
+          <div className={styles.cardValue} style={{ color: overallFailure <= 20 ? "#10b981" : "#ef4444" }}>
+            {overallFailure}%
+          </div>
+        </div>
+        <div className={styles.card}>
+          <div className={styles.cardLabel}>Total Errors</div>
+          <div className={styles.cardValue} style={{ color: totalErrors === 0 ? "#10b981" : "#ef4444" }}>
+            {totalErrors}
+          </div>
+        </div>
+        <div className={styles.card}>
+          <div className={styles.cardLabel}>Agent Runs Tracked</div>
           <div className={styles.cardValue}>{total}</div>
         </div>
         <div className={styles.card}>
-          <div className={styles.cardLabel}>Agents Tracked</div>
-          <div className={styles.cardValue}>{metrics.length}</div>
-        </div>
-        <div className={styles.card}>
           <div className={styles.cardLabel}>Langfuse Tracing</div>
-          <div className={styles.cardValue} style={{ color: "#10b981", fontSize: "1rem" }}>Active</div>
+          <div className={styles.cardValue} style={{ color: "#10b981", fontSize: "0.95rem" }}>Active</div>
+        </div>
+      </div>
+
+      {/* Daily requests chart */}
+      <div className={styles.section}>
+        <h2 className={styles.sectionTitle}>Requests per Day (last 14 days)</h2>
+        <div className={styles.chartBox}>
+          <DailyChart data={daily} />
         </div>
       </div>
 
       {error && <div className={styles.error}>Error: {error}</div>}
 
       {/* Per-agent table */}
-      {!loading && metrics.length === 0 && !error && (
-        <div className={styles.empty}>
-          No data yet — run a pipeline to start collecting metrics.
-        </div>
-      )}
-
-      {metrics.length > 0 && (
-        <div className={styles.table}>
-          <div className={styles.tableHeader}>
-            <span>Agent</span>
-            <span>Runs</span>
-            <span>Success Rate</span>
-            <span>Avg Latency</span>
-            <span>Errors</span>
-          </div>
-          {metrics.map(m => (
-            <div key={m.agent} className={styles.tableRow}>
-              <span className={styles.agentName}>
-                {AGENT_ICONS[m.agent] || "🤖"} {AGENT_LABELS[m.agent] || m.agent}
-              </span>
-              <span className={styles.cell}>{m.total_runs}</span>
-              <span className={styles.cell}><SuccessBadge rate={m.success_rate} /></span>
-              <span className={styles.cell}>
-                <LatencyBar ms={m.avg_latency_ms} max={maxLatency} />
-              </span>
-              <span className={styles.cell}>
-                {m.error_count > 0 ? (
-                  <span style={{ color: "#ef4444" }}>{m.error_count} failed</span>
-                ) : (
-                  <span style={{ color: "#10b981" }}>✓ clean</span>
-                )}
-              </span>
+      <div className={styles.section}>
+        <h2 className={styles.sectionTitle}>Per-Agent Breakdown</h2>
+        {!loading && metrics.length === 0 && !error ? (
+          <div className={styles.empty}>No data yet — run a pipeline to start collecting metrics.</div>
+        ) : (
+          <div className={styles.table}>
+            <div className={styles.tableHeader}>
+              <span>Agent</span>
+              <span>Runs</span>
+              <span>Success Rate</span>
+              <span>Failure Rate</span>
+              <span>Avg Latency</span>
+              <span>Errors</span>
             </div>
-          ))}
-        </div>
-      )}
+            {metrics.map(m => (
+              <div key={m.agent} className={styles.tableRow}>
+                <span className={styles.agentName}>
+                  {AGENT_ICONS[m.agent] || "🤖"} {AGENT_LABELS[m.agent] || m.agent}
+                </span>
+                <span className={styles.cell}>{m.total_runs}</span>
+                <span className={styles.cell}>
+                  <RateBar value={m.success_rate} color="#10b981" />
+                </span>
+                <span className={styles.cell}>
+                  <RateBar value={100 - m.success_rate} color={100 - m.success_rate > 20 ? "#ef4444" : "#3a3a5a"} />
+                </span>
+                <span className={styles.cell}>
+                  <LatencyBar ms={m.avg_latency_ms} max={maxLatency} />
+                </span>
+                <span className={styles.cell}>
+                  {m.error_count > 0
+                    ? <span style={{ color: "#ef4444" }}>{m.error_count} failed</span>
+                    : <span style={{ color: "#10b981" }}>✓ clean</span>}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
 
       <div className={styles.footer}>
         LLM quality traces available in{" "}

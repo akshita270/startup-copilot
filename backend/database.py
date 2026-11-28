@@ -108,6 +108,40 @@ async def get_agent_metrics() -> list:
         return []
 
 
+async def get_pipeline_run_count() -> int:
+    """Total pipeline runs from the runs table."""
+    try:
+        client = get_supabase()
+        result = client.table("runs").select("id", count="exact").execute()
+        return result.count or 0
+    except Exception as e:
+        print(f"[DB] Error fetching run count: {e}")
+        return 0
+
+
+async def get_daily_request_counts() -> list:
+    """Requests per day for last 14 days (from agent_metrics, 1 row per pipeline per agent)."""
+    try:
+        client = get_supabase()
+        result = (
+            client.table("agent_metrics")
+            .select("created_at, agent_name")
+            .order("created_at", desc=False)
+            .limit(2000)
+            .execute()
+        )
+        rows = result.data or []
+        from collections import defaultdict
+        daily: dict = defaultdict(int)
+        for row in rows:
+            day = row["created_at"][:10]  # YYYY-MM-DD
+            daily[day] += 1
+        return [{"date": d, "count": c} for d, c in sorted(daily.items())[-14:]]
+    except Exception as e:
+        print(f"[DB] Error fetching daily counts: {e}")
+        return []
+
+
 async def get_run_by_id(run_id: str) -> Optional[dict]:
     """Fetch a single run with full agent outputs."""
     try:
