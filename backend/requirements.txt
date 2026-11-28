@@ -19,3 +19,4 @@ structlog>=24.0.0
 sentry-sdk[fastapi]>=2.0.0
 langfuse>=2.0.0
 slowapi>=0.1.9
+json-repair>=0.30.0

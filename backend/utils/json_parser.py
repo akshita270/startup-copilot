@@ -52,6 +52,15 @@ def extract_and_parse_json(raw: str):
             except Exception:
                 pass
 
+    # Strategy 7: json-repair — handles unescaped quotes, truncation, etc.
+    try:
+        from json_repair import repair_json
+        repaired = repair_json(cleaned, return_objects=True)
+        if isinstance(repaired, (dict, list)) and repaired:
+            return repaired
+    except Exception:
+        pass
+
     raise ValueError(f"Could not parse JSON from response. Raw (first 400 chars): {raw[:400]}")
 
 
