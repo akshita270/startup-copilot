@@ -87,7 +87,7 @@ async def run_mvp_agent(context: dict) -> dict:
         system_prompt=SYSTEM_PROMPT,
         user_prompt=prompt,
         temperature=0.5,
-        max_tokens=4096,
+        max_tokens=8192,
         agent_name="mvp_plan",
         trace=get_trace(context.get("run_id", "")),
     )
