@@ -63,66 +63,71 @@ async def run_pipeline_job(job: dict, redis) -> None:
     agent_timings["market_research"] = time.monotonic()
     agent_timings["competitor"] = time.monotonic()
 
+    PIPELINE_TIMEOUT = 300  # 5 minutes hard cap
+
     with pipeline_span(run_id, domain, selected_idea.get("name", ""), user_id) as lf_span:
         try:
-            async for update in pipeline_graph.astream(state, stream_mode="updates"):
-                for node_name, node_output in update.items():
-                    label = AGENT_LABELS.get(node_name, node_name)
+            async with asyncio.timeout(PIPELINE_TIMEOUT):
+                async for update in pipeline_graph.astream(state, stream_mode="updates"):
+                    for node_name, node_output in update.items():
+                        label = AGENT_LABELS.get(node_name, node_name)
 
-                    if node_name == "errors" or not isinstance(node_output, dict):
-                        continue
+                        if node_name == "errors" or not isinstance(node_output, dict):
+                            continue
 
-                    agent_data = node_output.get(node_name, {})
-                    errors_list = node_output.get("errors", [])
-                    latency_ms = int((time.monotonic() - agent_timings.get(node_name, pipeline_start)) * 1000)
-                    success = bool(agent_data)
-                    error_msg = None
-                    if not success and errors_list:
-                        # pick the most recent error for this agent
-                        agent_errors = [e for e in errors_list if e.startswith(node_name)]
-                        error_msg = (agent_errors[-1] if agent_errors else errors_list[-1])[:500]
+                        agent_data = node_output.get(node_name, {})
+                        errors_list = node_output.get("errors", [])
+                        latency_ms = int((time.monotonic() - agent_timings.get(node_name, pipeline_start)) * 1000)
+                        success = bool(agent_data)
+                        error_msg = None
+                        if not success and errors_list:
+                            agent_errors = [e for e in errors_list if e.startswith(node_name)]
+                            error_msg = (agent_errors[-1] if agent_errors else errors_list[-1])[:500]
 
-                    await publish("agent_done", {
-                        "agent": node_name,
-                        "label": label,
-                        "output": agent_data,
-                    })
-                    agent_outputs[node_name] = agent_data
-                    completed.add(node_name)
+                        await publish("agent_done", {
+                            "agent": node_name,
+                            "label": label,
+                            "output": agent_data,
+                        })
+                        agent_outputs[node_name] = agent_data
+                        completed.add(node_name)
 
-                    asyncio.create_task(save_agent_metric(
-                        agent_name=node_name,
-                        run_id=run_id,
-                        success=success,
-                        latency_ms=latency_ms,
-                        error=error_msg,
-                    ))
-                    if lf_span:
-                        try:
-                            lf_span.score_trace(
-                                name=f"{node_name}_json_valid",
-                                value=1.0 if success else 0.0,
-                            )
-                        except Exception:
-                            pass
-                    log.info("worker.agent_done", run_id=run_id, agent=node_name, latency_ms=latency_ms)
+                        asyncio.create_task(save_agent_metric(
+                            agent_name=node_name,
+                            run_id=run_id,
+                            success=success,
+                            latency_ms=latency_ms,
+                            error=error_msg,
+                        ))
+                        if lf_span:
+                            try:
+                                lf_span.score_trace(
+                                    name=f"{node_name}_json_valid",
+                                    value=1.0 if success else 0.0,
+                                )
+                            except Exception:
+                                pass
+                        log.info("worker.agent_done", run_id=run_id, agent=node_name, latency_ms=latency_ms)
 
-                    if node_name in ("market_research", "competitor") and completed >= {"market_research", "competitor"}:
-                        agent_timings["revenue_model"] = time.monotonic()
-                        await publish("agent_start", {"agent": "revenue_model", "label": AGENT_LABELS["revenue_model"]})
-                    elif node_name == "revenue_model":
-                        agent_timings["mvp_plan"] = time.monotonic()
-                        await publish("agent_start", {"agent": "mvp_plan", "label": AGENT_LABELS["mvp_plan"]})
-                    elif node_name == "mvp_plan":
-                        agent_timings["synthesis"] = time.monotonic()
-                        await publish("agent_start", {"agent": "synthesis", "label": AGENT_LABELS["synthesis"]})
-                    elif node_name == "synthesis":
-                        agent_timings["pitch_deck"] = time.monotonic()
-                        await publish("agent_start", {"agent": "pitch_deck", "label": AGENT_LABELS["pitch_deck"]})
+                        if node_name in ("market_research", "competitor") and completed >= {"market_research", "competitor"}:
+                            agent_timings["revenue_model"] = time.monotonic()
+                            await publish("agent_start", {"agent": "revenue_model", "label": AGENT_LABELS["revenue_model"]})
+                        elif node_name == "revenue_model":
+                            agent_timings["mvp_plan"] = time.monotonic()
+                            await publish("agent_start", {"agent": "mvp_plan", "label": AGENT_LABELS["mvp_plan"]})
+                        elif node_name == "mvp_plan":
+                            agent_timings["synthesis"] = time.monotonic()
+                            await publish("agent_start", {"agent": "synthesis", "label": AGENT_LABELS["synthesis"]})
+                        elif node_name == "synthesis":
+                            agent_timings["pitch_deck"] = time.monotonic()
+                            await publish("agent_start", {"agent": "pitch_deck", "label": AGENT_LABELS["pitch_deck"]})
 
+        except asyncio.TimeoutError:
+            log.error("worker.pipeline_timeout", run_id=run_id, timeout=PIPELINE_TIMEOUT)
+            await publish("pipeline_error", {"error": "Pipeline timed out after 5 minutes"})
         except Exception as e:
             log.error("worker.pipeline_error", run_id=run_id, error=str(e))
-            await publish("pipeline_error", {"error": str(e)})
+            await publish("pipeline_error", {"error": "Pipeline failed. Please try again."})
 
     # Persist to Supabase (outside Langfuse span)
     try:

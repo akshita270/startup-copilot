@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     langfuse_public_key: str = ""
     langfuse_secret_key: str = ""
     langfuse_host: str = "https://cloud.langfuse.com"
+    admin_emails: str = ""  # comma-separated list of admin email addresses
 
     class Config:
         env_file = ".env"

@@ -15,9 +15,31 @@ from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
 
+import base64
+import importlib as _importlib
+_pyjwt = _importlib.import_module("jwt")
+
+
+def _get_user_key(request: Request) -> str:
+    """Rate-limit by authenticated user ID; fall back to IP if token is absent/invalid."""
+    auth = request.headers.get("Authorization", "")
+    if auth.startswith("Bearer "):
+        token = auth[7:]
+        try:
+            # Try JWKS first (RS256) — fast path: unverified decode just to extract sub
+            unverified = _pyjwt.decode(token, options={"verify_signature": False})
+            sub = unverified.get("sub")
+            if sub:
+                return f"user:{sub}"
+        except Exception:
+            pass
+    return get_remote_address(request)
+
+import os
+
 from config import get_settings
 from database import save_run, get_runs, get_run_by_id, update_run, get_agent_metrics, get_pipeline_run_count, get_daily_request_counts
-from auth import get_current_user_id
+from auth import get_current_user_id, verify_token
 from agents.idea_agent import run_idea_agent
 from agents.market_agent import run_market_agent
 from agents.competitor_agent import run_competitor_agent
@@ -48,7 +70,7 @@ structlog.configure(
 if settings.sentry_dsn:
     sentry_sdk.init(dsn=settings.sentry_dsn, traces_sample_rate=0.1)
 
-limiter = Limiter(key_func=get_remote_address)
+limiter = Limiter(key_func=_get_user_key)
 
 _redis: Optional[aioredis.Redis] = None
 
@@ -106,6 +128,10 @@ async def correlation_id_middleware(request: Request, call_next):
 
 class IdeaRequest(BaseModel):
     domain: str
+
+    @property
+    def clean_domain(self) -> str:
+        return self.domain.strip()[:200]
 
 
 class PipelineRequest(BaseModel):
@@ -266,7 +292,9 @@ AGENT_MAP = {
 
 
 @app.post("/api/regenerate")
+@limiter.limit("6/minute")
 async def regenerate_agent(
+    request: Request,
     req: RegenerateRequest,
     user_id: str = Depends(get_current_user_id),
 ):
@@ -364,8 +392,17 @@ async def generate_pdf_endpoint(
 # Run history
 # ---------------------------------------------------------------------------
 
+def _require_admin(payload: dict = Depends(verify_token)) -> str:
+    user_id: Optional[str] = payload.get("sub")
+    email: str = payload.get("email", "")
+    admin_set = {e.strip().lower() for e in settings.admin_emails.split(",") if e.strip()}
+    if not admin_set or email.lower() not in admin_set:
+        raise HTTPException(status_code=403, detail="Admin access required")
+    return user_id or ""
+
+
 @app.get("/api/metrics")
-async def agent_metrics(user_id: str = Depends(get_current_user_id)):
+async def agent_metrics(user_id: str = Depends(_require_admin)):
     """Aggregated agent eval metrics for the dashboard."""
     rows = await get_agent_metrics()
     # Aggregate per agent
