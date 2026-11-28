@@ -7,7 +7,7 @@
 }
 
 .card:hover {
-  border-color: rgba(79, 70, 229, 0.3);
+  border-color: rgba(124, 58, 237, 0.3);
 }
 
 .header {
@@ -73,7 +73,7 @@
 .regenBtn:hover:not(:disabled) {
   border-color: var(--accent);
   color: var(--accent-light);
-  background: rgba(79,70,229,0.08);
+  background: rgba(124,58,237,0.08);
 }
 
 .regenBtn:disabled {

@@ -18,10 +18,10 @@ const OUTPUT_COMPONENTS = {
 };
 
 const AGENT_META = {
-  market_research: { label: "Market Research",     emoji: "📊", color: "#4f46e5" },
+  market_research: { label: "Market Research",     emoji: "📊", color: "#7C3AED" },
   competitor:      { label: "Competitor Analysis", emoji: "🎯", color: "#0891b2" },
   revenue_model:   { label: "Revenue Model",       emoji: "💰", color: "#f59e0b" },
-  mvp_plan:        { label: "MVP Planner",         emoji: "🚀", color: "#818cf8" },
+  mvp_plan:        { label: "MVP Planner",         emoji: "🚀", color: "#A78BFA" },
   synthesis:       { label: "Synthesis Brief",     emoji: "🧠", color: "#a855f7" },
   pitch_deck:      { label: "Pitch Generator",     emoji: "📝", color: "#f97316" },
 };
@@ -33,7 +33,7 @@ export default function AgentOutputCard({
   isRegenerating = false,
 }) {
   const [collapsed, setCollapsed] = useState(false);
-  const meta = AGENT_META[agentKey] || { label: agentKey, emoji: "🤖", color: "#4f46e5" };
+  const meta = AGENT_META[agentKey] || { label: agentKey, emoji: "🤖", color: "#7C3AED" };
   const OutputComponent = OUTPUT_COMPONENTS[agentKey];
   const hasError = output?.error;
 

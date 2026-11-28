@@ -49,9 +49,9 @@
   font-weight: 600;
   padding: 2px 7px;
   border-radius: 20px;
-  background: rgba(79, 70, 229, 0.15);
+  background: rgba(124, 58, 237, 0.15);
   color: var(--accent-light);
-  border: 1px solid rgba(79, 70, 229, 0.25);
+  border: 1px solid rgba(124, 58, 237, 0.25);
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }

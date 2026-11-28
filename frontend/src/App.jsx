@@ -58,7 +58,7 @@ export default function App() {
               fontSize: "14px",
               boxShadow: "var(--shadow-hover)",
             },
-            success: { iconTheme: { primary: "#6366f1", secondary: "transparent" } },
+            success: { iconTheme: { primary: "#8B5CF6", secondary: "transparent" } },
             error:   { iconTheme: { primary: "#ef4444", secondary: "transparent" } },
           }}
         />

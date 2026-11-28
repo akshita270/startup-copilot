@@ -26,7 +26,7 @@ export default function MvpOutput({ data }) {
                 <span className={styles.featureName}>{f.feature}</span>
                 <span
                   className={styles.priorityBadge}
-                  style={{ color: PRIORITY_COLOR[f.priority] || "#4f46e5", borderColor: (PRIORITY_COLOR[f.priority] || "#4f46e5") + "40", background: (PRIORITY_COLOR[f.priority] || "#4f46e5") + "15" }}
+                  style={{ color: PRIORITY_COLOR[f.priority] || "#7C3AED", borderColor: (PRIORITY_COLOR[f.priority] || "#7C3AED") + "40", background: (PRIORITY_COLOR[f.priority] || "#7C3AED") + "15" }}
                 >
                   {f.priority}
                 </span>
@@ -118,7 +118,7 @@ export default function MvpOutput({ data }) {
             <span className={styles.sectionLabel}>Risks & Mitigations</span>
             {risks.map((r, i) => {
               const colors = { High: "#ef4444", Medium: "#f59e0b", Low: "#10b981" };
-              const c = colors[r.probability] || "#4f46e5";
+              const c = colors[r.probability] || "#7C3AED";
               return (
                 <div key={i} className={styles.riskCard}>
                   <div className={styles.riskHeader}>

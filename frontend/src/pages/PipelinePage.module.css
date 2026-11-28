@@ -38,11 +38,11 @@
   gap: 5px;
   padding: 4px 10px;
   border-radius: 20px;
-  background: rgba(79,70,229,0.12);
+  background: rgba(124,58,237,0.12);
   color: var(--accent-light);
   font-size: 12px;
   font-weight: 600;
-  border: 1px solid rgba(79,70,229,0.2);
+  border: 1px solid rgba(124,58,237,0.2);
   flex-shrink: 0;
 }
 
@@ -209,8 +209,8 @@
   align-items: center;
   gap: 16px;
   padding: 20px 24px;
-  background: linear-gradient(135deg, rgba(79,70,229,0.1) 0%, rgba(79,70,229,0.06) 100%);
-  border: 1px solid rgba(79,70,229,0.3);
+  background: linear-gradient(135deg, rgba(124,58,237,0.1) 0%, rgba(124,58,237,0.06) 100%);
+  border: 1px solid rgba(124,58,237,0.3);
   border-radius: var(--radius-lg);
   flex-wrap: wrap;
 }

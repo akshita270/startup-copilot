@@ -1,10 +1,10 @@
 import styles from "./IdeaCard.module.css";
 
 const CATEGORY_COLORS = {
-  "B2B SaaS":        { bg: "rgba(79,70,229,0.1)",   color: "#4f46e5", border: "rgba(79,70,229,0.2)"   },
+  "B2B SaaS":        { bg: "rgba(124,58,237,0.1)",   color: "#7C3AED", border: "rgba(124,58,237,0.2)"   },
   "B2C App":         { bg: "rgba(8,145,178,0.1)",   color: "#0ea5e9", border: "rgba(8,145,178,0.2)"  },
   "Marketplace":     { bg: "rgba(245,158,11,0.1)",  color: "#f59e0b", border: "rgba(245,158,11,0.2)" },
-  "API/Dev Tools":   { bg: "rgba(99,102,241,0.1)",  color: "#818cf8", border: "rgba(99,102,241,0.2)" },
+  "API/Dev Tools":   { bg: "rgba(139,92,246,0.1)",  color: "#A78BFA", border: "rgba(139,92,246,0.2)" },
   "Consumer":        { bg: "rgba(249,115,22,0.1)",  color: "#f97316", border: "rgba(249,115,22,0.2)" },
   "Enterprise":      { bg: "rgba(107,114,128,0.1)", color: "#9ca3af", border: "rgba(107,114,128,0.2)"},
 };

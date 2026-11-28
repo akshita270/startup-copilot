@@ -12,10 +12,10 @@ const DOMAIN_SUGGESTIONS = [
 ];
 
 const AGENTS = [
-  { icon: BarChart3,    label: "Market Research",     color: "#4f46e5" },
+  { icon: BarChart3,    label: "Market Research",     color: "#7C3AED" },
   { icon: Target,       label: "Competitor Analysis", color: "#0891b2" },
   { icon: DollarSign,   label: "Revenue Model",       color: "#f59e0b" },
-  { icon: Rocket,       label: "MVP Planner",         color: "#818cf8" },
+  { icon: Rocket,       label: "MVP Planner",         color: "#A78BFA" },
   { icon: Brain,        label: "Synthesis",           color: "#a855f7" },
   { icon: FileText,     label: "Pitch Generator",     color: "#f97316" },
   { icon: Presentation, label: "PPTX Export",         color: "#6b7280" },

@@ -11,7 +11,7 @@ export default function Navbar() {
   const { user, signOut } = useAuth();
 
   const [theme, setTheme] = useState(() => {
-    try { return localStorage.getItem("theme") || "dark"; } catch { return "dark"; }
+    try { return localStorage.getItem("theme") || "light"; } catch { return "light"; }
   });
 
   useEffect(() => {

@@ -8,7 +8,7 @@ export default function CompetitorOutput({ data }) {
     <div className={styles.root}>
       {/* Positioning recommendation */}
       {positioning_recommendation && (
-        <div className={styles.summaryBox} style={{ borderLeftColor: "#4f46e5" }}>
+        <div className={styles.summaryBox} style={{ borderLeftColor: "#7C3AED" }}>
           <div className={styles.posHeader}>
             <span className={styles.sectionLabel}>Recommended Positioning</span>
             <span className={styles.strategyBadge}>{positioning_recommendation.strategy}</span>
@@ -89,9 +89,9 @@ export default function CompetitorOutput({ data }) {
                   <span className={styles.matrixDim}>{dim}</span>
                   <div className={styles.barGroup}>
                     <div className={styles.barWrap}>
-                      <div className={styles.barFill} style={{ width: `${ours * 10}%`, background: "#4f46e5" }} />
+                      <div className={styles.barFill} style={{ width: `${ours * 10}%`, background: "#7C3AED" }} />
                     </div>
-                    <span className={styles.barScore} style={{ color: "#4f46e5" }}>{ours}/10</span>
+                    <span className={styles.barScore} style={{ color: "#7C3AED" }}>{ours}/10</span>
                   </div>
                   <div className={styles.barGroup}>
                     <div className={styles.barWrap}>
@@ -103,7 +103,7 @@ export default function CompetitorOutput({ data }) {
               );
             })}
             <div className={styles.matrixLegend}>
-              <span><span className={styles.legendDot} style={{ background: "#4f46e5" }} />Us</span>
+              <span><span className={styles.legendDot} style={{ background: "#7C3AED" }} />Us</span>
               <span><span className={styles.legendDot} style={{ background: "#6b7280" }} />Avg Competitor</span>
             </div>
           </div>

@@ -15,12 +15,12 @@
   --bg-nav: rgba(10, 10, 10, 0.88);
   --border: #262626;
   --border-subtle: #1a1a1a;
-  --accent: #4f46e5;
-  --accent-light: #6366f1;
+  --accent: #7C3AED;
+  --accent-light: #8B5CF6;
   --text-primary: #f0f0f0;
   --text-secondary: #a3a3a3;
   --text-muted: #525252;
-  --success: #6366f1;
+  --success: #10b981;
   --warning: #f59e0b;
   --error: #ef4444;
   --shadow-card: 0 2px 16px rgba(0,0,0,0.4);
@@ -32,23 +32,23 @@
 
 /* ── Light theme ───────────────────────────────────────── */
 [data-theme="light"] {
-  --bg-primary: #f8fafc;
-  --bg-secondary: #f1f5f9;
+  --bg-primary: #FDF0EC;
+  --bg-secondary: #F7E5DE;
   --bg-card: #ffffff;
-  --bg-card-hover: #f8fafc;
-  --bg-nav: rgba(248, 250, 252, 0.92);
-  --border: #e2e8f0;
-  --border-subtle: #f1f5f9;
-  --accent: #4f46e5;
-  --accent-light: #6366f1;
-  --text-primary: #0f172a;
-  --text-secondary: #475569;
-  --text-muted: #94a3b8;
-  --success: #4f46e5;
+  --bg-card-hover: #fff8f6;
+  --bg-nav: rgba(253, 240, 236, 0.92);
+  --border: #E8D0C8;
+  --border-subtle: #F5E5DE;
+  --accent: #7C3AED;
+  --accent-light: #8B5CF6;
+  --text-primary: #1a0a2e;
+  --text-secondary: #5a3e52;
+  --text-muted: #9e7b8e;
+  --success: #059669;
   --warning: #d97706;
   --error: #dc2626;
-  --shadow-card: 0 1px 8px rgba(0,0,0,0.07), 0 0 0 1px rgba(0,0,0,0.04);
-  --shadow-hover: 0 4px 20px rgba(0,0,0,0.12);
+  --shadow-card: 0 1px 8px rgba(124,58,237,0.06), 0 0 0 1px rgba(124,58,237,0.04);
+  --shadow-hover: 0 4px 20px rgba(124,58,237,0.12);
 }
 
 html {
@@ -120,19 +120,21 @@ input, textarea, select {
   align-items: center;
   gap: 8px;
   padding: 10px 20px;
-  background: var(--accent);
+  background: linear-gradient(135deg, #7C3AED 0%, #EC4899 100%);
   color: white;
   border: none;
   border-radius: var(--radius);
   font-size: 14px;
   font-weight: 500;
-  transition: background 0.15s ease, transform 0.1s ease;
+  transition: opacity 0.15s ease, transform 0.1s ease, box-shadow 0.15s ease;
   letter-spacing: -0.01em;
+  box-shadow: 0 2px 12px rgba(124,58,237,0.3);
 }
 
 .btn-primary:hover {
-  background: #1d4ed8;
+  opacity: 0.9;
   transform: translateY(-1px);
+  box-shadow: 0 4px 20px rgba(124,58,237,0.4);
 }
 
 .btn-primary:active {
@@ -175,9 +177,9 @@ input, textarea, select {
 }
 
 .tag-accent {
-  background: rgba(79,70,229,0.1);
+  background: rgba(124,58,237,0.1);
   color: var(--accent-light);
-  border: 1px solid rgba(79,70,229,0.2);
+  border: 1px solid rgba(124,58,237,0.2);
 }
 
 .tag-success {
