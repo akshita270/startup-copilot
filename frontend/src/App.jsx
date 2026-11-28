@@ -11,6 +11,7 @@ import PipelinePage from "./pages/PipelinePage";
 import ResultsPage from "./pages/ResultsPage";
 import HistoryPage from "./pages/HistoryPage";
 import RunDetailPage from "./pages/RunDetailPage";
+import EvalsPage from "./pages/EvalsPage";
 
 export default function App() {
   return (
@@ -34,6 +35,7 @@ export default function App() {
                       <Route path="/results/:runId" element={<ResultsPage />}  />
                       <Route path="/history"        element={<HistoryPage />}  />
                       <Route path="/history/:runId" element={<RunDetailPage />} />
+                      <Route path="/evals"          element={<EvalsPage />}    />
                     </Routes>
                   </main>
                 </div>

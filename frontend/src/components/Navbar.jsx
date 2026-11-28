@@ -1,5 +1,5 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Zap, History, Home, LogOut } from "lucide-react";
+import { Zap, History, Home, LogOut, BarChart2 } from "lucide-react";
 import toast from "react-hot-toast";
 import { useAuth } from "../contexts/AuthContext";
 import styles from "./Navbar.module.css";
@@ -10,8 +10,9 @@ export default function Navbar() {
   const { user, signOut } = useAuth();
 
   const links = [
-    { to: "/",        label: "Home",    Icon: Home    },
-    { to: "/history", label: "History", Icon: History },
+    { to: "/",        label: "Home",    Icon: Home      },
+    { to: "/history", label: "History", Icon: History   },
+    { to: "/evals",   label: "Evals",   Icon: BarChart2 },
   ];
 
   const handleLogout = async () => {

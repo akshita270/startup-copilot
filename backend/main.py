@@ -16,7 +16,7 @@ from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
 
 from config import get_settings
-from database import save_run, get_runs, get_run_by_id, update_run
+from database import save_run, get_runs, get_run_by_id, update_run, get_agent_metrics
 from auth import get_current_user_id
 from agents.idea_agent import run_idea_agent
 from agents.market_agent import run_market_agent
@@ -363,6 +363,40 @@ async def generate_pdf_endpoint(
 # ---------------------------------------------------------------------------
 # Run history
 # ---------------------------------------------------------------------------
+
+@app.get("/api/metrics")
+async def agent_metrics(user_id: str = Depends(get_current_user_id)):
+    """Aggregated agent eval metrics for the dashboard."""
+    rows = await get_agent_metrics()
+    # Aggregate per agent
+    from collections import defaultdict
+    agg = defaultdict(lambda: {"total": 0, "success": 0, "latency_sum": 0, "errors": []})
+    for row in rows:
+        name = row["agent_name"]
+        agg[name]["total"] += 1
+        if row["success"]:
+            agg[name]["success"] += 1
+        agg[name]["latency_sum"] += row.get("latency_ms", 0)
+        if row.get("error"):
+            agg[name]["errors"].append(row["error"])
+
+    result = []
+    for name, data in agg.items():
+        total = data["total"]
+        result.append({
+            "agent": name,
+            "total_runs": total,
+            "success_rate": round(data["success"] / total * 100, 1) if total else 0,
+            "avg_latency_ms": round(data["latency_sum"] / total) if total else 0,
+            "error_count": total - data["success"],
+            "recent_errors": data["errors"][-3:],
+        })
+
+    # Sort by known agent order
+    order = ["market_research", "competitor", "revenue_model", "mvp_plan", "synthesis", "pitch_deck"]
+    result.sort(key=lambda x: order.index(x["agent"]) if x["agent"] in order else 99)
+    return {"metrics": result, "total_rows": len(rows)}
+
 
 @app.get("/api/runs")
 async def list_runs(user_id: str = Depends(get_current_user_id)):

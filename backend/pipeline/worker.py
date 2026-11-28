@@ -10,11 +10,12 @@ Flow per job:
 """
 import json
 import asyncio
+import time
 import structlog
 
 from pipeline.graph import pipeline_graph
 from pipeline.state import initial_state
-from database import save_run
+from database import save_run, save_agent_metric
 
 log = structlog.get_logger()
 
@@ -34,12 +35,15 @@ async def run_pipeline_job(job: dict, redis) -> None:
     selected_idea = job["selected_idea"]
     user_id = job["user_id"]
     channel = f"pipeline:{run_id}"
-
     store_key = f"pipeline:{run_id}:events"
+    pipeline_start = time.monotonic()
+
+    # Langfuse trace for the whole pipeline
+    from utils.langfuse_client import create_trace, score_output, flush
+    trace = create_trace(run_id, domain, selected_idea.get("name", ""), user_id)
 
     async def publish(event: str, data: dict):
         payload = json.dumps({"event": event, **data})
-        # Store for late-joining SSE subscribers (replay buffer, 10 min TTL)
         await redis.rpush(store_key, payload)
         await redis.expire(store_key, 600)
         await redis.publish(channel, payload)
@@ -49,14 +53,17 @@ async def run_pipeline_job(job: dict, redis) -> None:
         selected_idea=selected_idea,
         run_id=run_id,
         user_id=user_id,
+        trace=trace,
     )
 
     agent_outputs: dict = {}
     completed: set = set()
+    agent_timings: dict = {}
 
-    # Market research + competitor run in parallel from the start
     await publish("agent_start", {"agent": "market_research", "label": AGENT_LABELS["market_research"]})
     await publish("agent_start", {"agent": "competitor", "label": AGENT_LABELS["competitor"]})
+    agent_timings["market_research"] = time.monotonic()
+    agent_timings["competitor"] = time.monotonic()
 
     try:
         async for update in pipeline_graph.astream(state, stream_mode="updates"):
@@ -66,8 +73,10 @@ async def run_pipeline_job(job: dict, redis) -> None:
                 if node_name == "errors" or not isinstance(node_output, dict):
                     continue
 
-                # Notify frontend: agent completed
                 agent_data = node_output.get(node_name, {})
+                latency_ms = int((time.monotonic() - agent_timings.get(node_name, pipeline_start)) * 1000)
+                success = bool(agent_data)
+
                 await publish("agent_done", {
                     "agent": node_name,
                     "label": label,
@@ -75,16 +84,30 @@ async def run_pipeline_job(job: dict, redis) -> None:
                 })
                 agent_outputs[node_name] = agent_data
                 completed.add(node_name)
-                log.info("worker.agent_done", run_id=run_id, agent=node_name)
 
-                # Emit start for the next agent based on graph topology
+                # Track metric in Supabase
+                asyncio.create_task(save_agent_metric(
+                    agent_name=node_name,
+                    run_id=run_id,
+                    success=success,
+                    latency_ms=latency_ms,
+                    error=None,
+                ))
+                # Score in Langfuse
+                score_output(trace, None, node_name, str(agent_data), success)
+                log.info("worker.agent_done", run_id=run_id, agent=node_name, latency_ms=latency_ms)
+
                 if node_name in ("market_research", "competitor") and completed >= {"market_research", "competitor"}:
+                    agent_timings["revenue_model"] = time.monotonic()
                     await publish("agent_start", {"agent": "revenue_model", "label": AGENT_LABELS["revenue_model"]})
                 elif node_name == "revenue_model":
+                    agent_timings["mvp_plan"] = time.monotonic()
                     await publish("agent_start", {"agent": "mvp_plan", "label": AGENT_LABELS["mvp_plan"]})
                 elif node_name == "mvp_plan":
+                    agent_timings["synthesis"] = time.monotonic()
                     await publish("agent_start", {"agent": "synthesis", "label": AGENT_LABELS["synthesis"]})
                 elif node_name == "synthesis":
+                    agent_timings["pitch_deck"] = time.monotonic()
                     await publish("agent_start", {"agent": "pitch_deck", "label": AGENT_LABELS["pitch_deck"]})
 
     except Exception as e:
@@ -99,5 +122,7 @@ async def run_pipeline_job(job: dict, redis) -> None:
         log.error("worker.save_error", run_id=run_id, error=str(e))
         actual_run_id = run_id
 
+    flush()
     await publish("pipeline_done", {"run_id": actual_run_id})
-    log.info("worker.pipeline_done", run_id=run_id)
+    total_ms = int((time.monotonic() - pipeline_start) * 1000)
+    log.info("worker.pipeline_done", run_id=run_id, total_ms=total_ms)

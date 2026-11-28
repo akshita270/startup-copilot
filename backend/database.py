@@ -76,6 +76,38 @@ async def get_runs(limit: int = 20, user_id: Optional[str] = None) -> list:
         return []
 
 
+async def save_agent_metric(
+    agent_name: str,
+    run_id: str,
+    success: bool,
+    latency_ms: int,
+    error: Optional[str] = None,
+) -> None:
+    """Store per-agent eval metric for the dashboard."""
+    try:
+        client = get_supabase()
+        client.table("agent_metrics").insert({
+            "agent_name": agent_name,
+            "run_id": run_id,
+            "success": success,
+            "latency_ms": latency_ms,
+            "error": error,
+        }).execute()
+    except Exception as e:
+        print(f"[DB] Error saving metric: {e}")
+
+
+async def get_agent_metrics() -> list:
+    """Fetch aggregated per-agent metrics for the eval dashboard."""
+    try:
+        client = get_supabase()
+        result = client.table("agent_metrics").select("*").order("created_at", desc=True).limit(500).execute()
+        return result.data or []
+    except Exception as e:
+        print(f"[DB] Error fetching metrics: {e}")
+        return []
+
+
 async def get_run_by_id(run_id: str) -> Optional[dict]:
     """Fetch a single run with full agent outputs."""
     try:

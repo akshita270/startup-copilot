@@ -106,4 +106,11 @@ export const api = {
     if (!res.ok) throw new Error("Run not found");
     return res.json();
   },
+
+  async getMetrics() {
+    const headers = await authHeaders();
+    const res = await fetch(`${BASE_URL}/api/metrics`, { headers });
+    if (!res.ok) throw new Error("Failed to fetch metrics");
+    return res.json();
+  },
 };
