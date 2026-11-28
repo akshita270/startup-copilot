@@ -8,7 +8,7 @@ export default function CompetitorOutput({ data }) {
     <div className={styles.root}>
       {/* Positioning recommendation */}
       {positioning_recommendation && (
-        <div className={styles.summaryBox} style={{ borderLeftColor: "#7c3aed" }}>
+        <div className={styles.summaryBox} style={{ borderLeftColor: "#2563eb" }}>
           <div className={styles.posHeader}>
             <span className={styles.sectionLabel}>Recommended Positioning</span>
             <span className={styles.strategyBadge}>{positioning_recommendation.strategy}</span>
@@ -89,22 +89,22 @@ export default function CompetitorOutput({ data }) {
                   <span className={styles.matrixDim}>{dim}</span>
                   <div className={styles.barGroup}>
                     <div className={styles.barWrap}>
-                      <div className={styles.barFill} style={{ width: `${ours * 10}%`, background: "#7c3aed" }} />
+                      <div className={styles.barFill} style={{ width: `${ours * 10}%`, background: "#2563eb" }} />
                     </div>
-                    <span className={styles.barScore} style={{ color: "#7c3aed" }}>{ours}/10</span>
+                    <span className={styles.barScore} style={{ color: "#2563eb" }}>{ours}/10</span>
                   </div>
                   <div className={styles.barGroup}>
                     <div className={styles.barWrap}>
-                      <div className={styles.barFill} style={{ width: `${avg * 10}%`, background: "#5a5575" }} />
+                      <div className={styles.barFill} style={{ width: `${avg * 10}%`, background: "#6b7280" }} />
                     </div>
-                    <span className={styles.barScore} style={{ color: "#5a5575" }}>{avg}/10</span>
+                    <span className={styles.barScore} style={{ color: "#6b7280" }}>{avg}/10</span>
                   </div>
                 </div>
               );
             })}
             <div className={styles.matrixLegend}>
-              <span><span className={styles.legendDot} style={{ background: "#7c3aed" }} />Us</span>
-              <span><span className={styles.legendDot} style={{ background: "#5a5575" }} />Avg Competitor</span>
+              <span><span className={styles.legendDot} style={{ background: "#2563eb" }} />Us</span>
+              <span><span className={styles.legendDot} style={{ background: "#6b7280" }} />Avg Competitor</span>
             </div>
           </div>
         </div>

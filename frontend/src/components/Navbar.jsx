@@ -1,5 +1,6 @@
+import { useState, useEffect } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Zap, History, Home, LogOut, BarChart2 } from "lucide-react";
+import { Zap, History, Home, LogOut, BarChart2, Sun, Moon } from "lucide-react";
 import toast from "react-hot-toast";
 import { useAuth } from "../contexts/AuthContext";
 import styles from "./Navbar.module.css";
@@ -9,12 +10,23 @@ export default function Navbar() {
   const navigate     = useNavigate();
   const { user, signOut } = useAuth();
 
+  const [theme, setTheme] = useState(() => {
+    try { return localStorage.getItem("theme") || "dark"; } catch { return "dark"; }
+  });
+
+  useEffect(() => {
+    document.documentElement.setAttribute("data-theme", theme);
+    try { localStorage.setItem("theme", theme); } catch {}
+  }, [theme]);
+
+  const toggleTheme = () => setTheme(t => t === "dark" ? "light" : "dark");
+
   const adminEmails = (import.meta.env.VITE_ADMIN_EMAILS || "").split(",").map(e => e.trim().toLowerCase());
   const isAdmin = user?.email && adminEmails.includes(user.email.toLowerCase());
 
   const links = [
-    { to: "/",        label: "Home",    Icon: Home      },
-    { to: "/history", label: "History", Icon: History   },
+    { to: "/",        label: "Home",    Icon: Home    },
+    { to: "/history", label: "History", Icon: History },
     ...(isAdmin ? [{ to: "/evals", label: "Evals", Icon: BarChart2 }] : []),
   ];
 
@@ -28,7 +40,6 @@ export default function Navbar() {
     }
   };
 
-  // Avatar initials from email
   const avatarLetter = user?.email?.charAt(0).toUpperCase() ?? "?";
 
   return (
@@ -52,17 +63,22 @@ export default function Navbar() {
               className={`${styles.link} ${pathname === to ? styles.active : ""}`}
             >
               <Icon size={15} />
-              {label}
+              <span>{label}</span>
             </Link>
           ))}
         </div>
 
-        {/* Right side: CTA + avatar + logout */}
+        {/* Right side */}
         <div className={styles.rightGroup}>
-          <Link to="/" className="btn-primary" style={{ padding: "8px 18px", fontSize: "14px" }}>
+          <Link to="/" className={`btn-primary ${styles.newBtn}`}>
             <Zap size={14} />
-            New Blueprint
+            <span>New Blueprint</span>
           </Link>
+
+          {/* Theme toggle */}
+          <button className={styles.themeBtn} onClick={toggleTheme} title={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}>
+            {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
+          </button>
 
           {/* User avatar */}
           <div className={styles.avatar} title={user?.email}>

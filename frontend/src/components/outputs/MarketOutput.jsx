@@ -11,8 +11,8 @@ export default function MarketOutput({ data }) {
       {/* TAM / SAM / SOM */}
       <div className={styles.metricsRow}>
         {[
-          { label: "TAM", obj: tam, color: "#7c3aed" },
-          { label: "SAM", obj: sam, color: "#06b6d4" },
+          { label: "TAM", obj: tam, color: "#2563eb" },
+          { label: "SAM", obj: sam, color: "#3b82f6" },
           { label: "SOM", obj: som, color: "#10b981" },
         ].map(({ label, obj, color }) => (
           <div key={label} className={styles.metricCard} style={{ borderTopColor: color }}>

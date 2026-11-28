@@ -74,9 +74,9 @@ export default function RevenueOutput({ data }) {
             <span className={styles.sectionLabel}>Revenue Projections</span>
             <div className={styles.projTable}>
               {[
-                { label: "Year 1", data: revenue_projections.year1, color: "#06b6d4" },
-                { label: "Year 2", data: revenue_projections.year2, color: "#8b5cf6" },
-                { label: "Year 3", data: revenue_projections.year3, color: "#10b981" },
+                { label: "Year 1", data: revenue_projections.year1, color: "#60a5fa" },
+                { label: "Year 2", data: revenue_projections.year2, color: "#3b82f6" },
+                { label: "Year 3", data: revenue_projections.year3, color: "#22c55e" },
               ].map(({ label, data: d, color }) => (
                 <div key={label} className={styles.projRow}>
                   <span className={styles.projYear} style={{ color }}>{label}</span>

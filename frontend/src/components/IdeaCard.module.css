@@ -13,13 +13,13 @@
   border-color: var(--accent);
   background: var(--bg-card-hover);
   transform: translateY(-2px);
-  box-shadow: var(--shadow-glow);
+  
 }
 
 .selected {
   border-color: var(--accent) !important;
-  background: rgba(124, 58, 237, 0.06) !important;
-  box-shadow: 0 0 30px rgba(124, 58, 237, 0.2) !important;
+  background: rgba(37, 99, 235, 0.06) !important;
+  box-shadow: 0 0 30px rgba(37, 99, 235, 0.2) !important;
 }
 
 .selected::before {
@@ -29,7 +29,7 @@
   left: 0;
   right: 0;
   height: 3px;
-  background: var(--gradient-hero);
+  background: var(--accent);
 }
 
 .selectedBadge {

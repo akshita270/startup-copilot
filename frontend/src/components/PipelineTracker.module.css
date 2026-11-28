@@ -42,8 +42,8 @@
 }
 
 .step.active {
-  background: rgba(124, 58, 237, 0.08);
-  border: 1px solid rgba(124, 58, 237, 0.2);
+  background: rgba(37, 99, 235, 0.08);
+  border: 1px solid rgba(37, 99, 235, 0.2);
 }
 
 .step.done .iconWrap {
@@ -88,7 +88,7 @@
 .step.active .iconWrap {
   border-color: var(--accent);
   color: var(--accent-light);
-  box-shadow: 0 0 12px var(--accent-glow);
+  
 }
 
 .step.done .iconWrap {
@@ -134,9 +134,9 @@
   font-weight: 600;
   padding: 2px 7px;
   border-radius: 20px;
-  background: rgba(124,58,237,0.15);
+  background: rgba(37,99,235,0.15);
   color: var(--accent-light);
-  border: 1px solid rgba(124,58,237,0.25);
+  border: 1px solid rgba(37,99,235,0.25);
   animation: pulse 1.5s infinite;
 }
 

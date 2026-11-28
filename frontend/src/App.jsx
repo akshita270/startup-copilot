@@ -49,15 +49,17 @@ export default function App() {
         <Toaster
           position="bottom-right"
           toastOptions={{
+            className: "toaster",
             style: {
-              background: "#16161f",
-              color: "#f1f0ff",
-              border: "1px solid #2a2a3a",
+              background: "var(--bg-card)",
+              color: "var(--text-primary)",
+              border: "1px solid var(--border)",
               borderRadius: "10px",
               fontSize: "14px",
+              boxShadow: "var(--shadow-hover)",
             },
-            success: { iconTheme: { primary: "#10b981", secondary: "#0a0a0f" } },
-            error:   { iconTheme: { primary: "#ef4444", secondary: "#0a0a0f" } },
+            success: { iconTheme: { primary: "#22c55e", secondary: "transparent" } },
+            error:   { iconTheme: { primary: "#ef4444", secondary: "transparent" } },
           }}
         />
       </AuthProvider>

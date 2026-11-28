@@ -8,6 +8,14 @@
     <meta name="description" content="Generate a complete startup blueprint in minutes using AI agents. Market research, competitor analysis, MVP plan, and investor pitch deck — all automated." />
   </head>
   <body>
+    <script>
+      (function() {
+        try {
+          var t = localStorage.getItem('theme') || 'dark';
+          document.documentElement.setAttribute('data-theme', t);
+        } catch(e) {}
+      })();
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

@@ -1,11 +1,11 @@
 import styles from "./Output.module.css";
 
 const LAYOUT_COLORS = {
-  cover:    "#7c3aed",
-  content:  "#06b6d4",
+  cover:    "#2563eb",
+  content:  "#3b82f6",
   metrics:  "#10b981",
   table:    "#f59e0b",
-  timeline: "#8b5cf6",
+  timeline: "#3b82f6",
   team:     "#ec4899",
   cta:      "#ef4444",
 };
@@ -26,7 +26,7 @@ export default function PitchOutput({ data }) {
 
       <div className={styles.slidesList}>
         {slides.map((slide) => {
-          const color = LAYOUT_COLORS[slide.layout] || "#7c3aed";
+          const color = LAYOUT_COLORS[slide.layout] || "#2563eb";
           return (
             <div key={slide.slide_number} className={styles.slideCard}>
               {/* Slide number + layout badge */}
