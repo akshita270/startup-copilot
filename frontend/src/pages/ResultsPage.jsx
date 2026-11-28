@@ -17,17 +17,16 @@ const TABS = [
 
 export default function ResultsPage() {
   const { runId } = useParams();
-  const location  = useNavigate();
   const navigate  = useNavigate();
   const state     = useLocation().state;
 
   const domain        = state?.domain        || "";
   const selectedIdea  = state?.selectedIdea  || {};
-  const agentOutputs  = state?.agentOutputs  || {};
 
-  const [activeTab, setActiveTab]         = useState("market_research");
-  const [regenerating, setRegenerating]   = useState(null);
-  const [downloading, setDownloading]     = useState(false);
+  const [activeTab, setActiveTab]           = useState("market_research");
+  const [outputs, setOutputs]               = useState(state?.agentOutputs || {});
+  const [regenerating, setRegenerating]     = useState(null);
+  const [downloading, setDownloading]       = useState(false);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
 
   const handleRegenerate = async (agentKey) => {
@@ -36,9 +35,10 @@ export default function ResultsPage() {
       const context = {
         domain,
         selected_idea: selectedIdea,
-        ...agentOutputs,
+        ...outputs,
       };
-      await api.regenerateAgent(agentKey, runId, context);
+      const result = await api.regenerateAgent(agentKey, runId, context);
+      setOutputs((prev) => ({ ...prev, [agentKey]: result.output }));
       toast.success("Section regenerated!");
     } catch (err) {
       toast.error(err.message || "Regeneration failed");
@@ -81,7 +81,7 @@ export default function ResultsPage() {
     }
   };
 
-  const currentOutput = agentOutputs[activeTab];
+  const currentOutput = outputs[activeTab];
 
   return (
     <div className={styles.page}>

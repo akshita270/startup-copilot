@@ -77,7 +77,7 @@ def verify_token(
             headers={"WWW-Authenticate": "Bearer"},
         )
     except Exception as e:
-        print(f"[AUTH] JWKS error: {jwks_err} | HMAC error: {e}")
+        import structlog; structlog.get_logger().warning("auth.failed", jwks_error=jwks_err, hmac_error=str(e))
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid authentication token",
