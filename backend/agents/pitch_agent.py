@@ -147,14 +147,12 @@ async def run_pitch_agent(context: dict) -> dict:
         ask=one_pager.get("ask", "Seed funding"),
     )
 
-    from utils.langfuse_client import get_trace
     response = await chat_completion(
         system_prompt=SYSTEM_PROMPT,
         user_prompt=prompt,
         temperature=0.5,
         max_tokens=4096,
         agent_name="pitch_deck",
-        trace=get_trace(context.get("run_id", "")),
     )
 
     result = extract_and_parse_json(response)

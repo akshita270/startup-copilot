@@ -37,10 +37,9 @@ async def run_pipeline_job(job: dict, redis) -> None:
     channel = f"pipeline:{run_id}"
     store_key = f"pipeline:{run_id}:events"
     pipeline_start = time.monotonic()
+    actual_run_id = run_id
 
-    # Langfuse trace for the whole pipeline
-    from utils.langfuse_client import create_trace, score_output, flush
-    trace = create_trace(run_id, domain, selected_idea.get("name", ""), user_id)
+    from utils.langfuse_client import pipeline_span, flush
 
     async def publish(event: str, data: dict):
         payload = json.dumps({"event": event, **data})
@@ -64,62 +63,67 @@ async def run_pipeline_job(job: dict, redis) -> None:
     agent_timings["market_research"] = time.monotonic()
     agent_timings["competitor"] = time.monotonic()
 
-    try:
-        async for update in pipeline_graph.astream(state, stream_mode="updates"):
-            for node_name, node_output in update.items():
-                label = AGENT_LABELS.get(node_name, node_name)
+    with pipeline_span(run_id, domain, selected_idea.get("name", ""), user_id) as lf_span:
+        try:
+            async for update in pipeline_graph.astream(state, stream_mode="updates"):
+                for node_name, node_output in update.items():
+                    label = AGENT_LABELS.get(node_name, node_name)
 
-                if node_name == "errors" or not isinstance(node_output, dict):
-                    continue
+                    if node_name == "errors" or not isinstance(node_output, dict):
+                        continue
 
-                agent_data = node_output.get(node_name, {})
-                latency_ms = int((time.monotonic() - agent_timings.get(node_name, pipeline_start)) * 1000)
-                success = bool(agent_data)
+                    agent_data = node_output.get(node_name, {})
+                    latency_ms = int((time.monotonic() - agent_timings.get(node_name, pipeline_start)) * 1000)
+                    success = bool(agent_data)
 
-                await publish("agent_done", {
-                    "agent": node_name,
-                    "label": label,
-                    "output": agent_data,
-                })
-                agent_outputs[node_name] = agent_data
-                completed.add(node_name)
+                    await publish("agent_done", {
+                        "agent": node_name,
+                        "label": label,
+                        "output": agent_data,
+                    })
+                    agent_outputs[node_name] = agent_data
+                    completed.add(node_name)
 
-                # Track metric in Supabase
-                asyncio.create_task(save_agent_metric(
-                    agent_name=node_name,
-                    run_id=run_id,
-                    success=success,
-                    latency_ms=latency_ms,
-                    error=None,
-                ))
-                # Score in Langfuse
-                score_output(trace, None, node_name, str(agent_data), success)
-                log.info("worker.agent_done", run_id=run_id, agent=node_name, latency_ms=latency_ms)
+                    asyncio.create_task(save_agent_metric(
+                        agent_name=node_name,
+                        run_id=run_id,
+                        success=success,
+                        latency_ms=latency_ms,
+                        error=None,
+                    ))
+                    if lf_span:
+                        try:
+                            lf_span.score_trace(
+                                name=f"{node_name}_json_valid",
+                                value=1.0 if success else 0.0,
+                            )
+                        except Exception:
+                            pass
+                    log.info("worker.agent_done", run_id=run_id, agent=node_name, latency_ms=latency_ms)
 
-                if node_name in ("market_research", "competitor") and completed >= {"market_research", "competitor"}:
-                    agent_timings["revenue_model"] = time.monotonic()
-                    await publish("agent_start", {"agent": "revenue_model", "label": AGENT_LABELS["revenue_model"]})
-                elif node_name == "revenue_model":
-                    agent_timings["mvp_plan"] = time.monotonic()
-                    await publish("agent_start", {"agent": "mvp_plan", "label": AGENT_LABELS["mvp_plan"]})
-                elif node_name == "mvp_plan":
-                    agent_timings["synthesis"] = time.monotonic()
-                    await publish("agent_start", {"agent": "synthesis", "label": AGENT_LABELS["synthesis"]})
-                elif node_name == "synthesis":
-                    agent_timings["pitch_deck"] = time.monotonic()
-                    await publish("agent_start", {"agent": "pitch_deck", "label": AGENT_LABELS["pitch_deck"]})
+                    if node_name in ("market_research", "competitor") and completed >= {"market_research", "competitor"}:
+                        agent_timings["revenue_model"] = time.monotonic()
+                        await publish("agent_start", {"agent": "revenue_model", "label": AGENT_LABELS["revenue_model"]})
+                    elif node_name == "revenue_model":
+                        agent_timings["mvp_plan"] = time.monotonic()
+                        await publish("agent_start", {"agent": "mvp_plan", "label": AGENT_LABELS["mvp_plan"]})
+                    elif node_name == "mvp_plan":
+                        agent_timings["synthesis"] = time.monotonic()
+                        await publish("agent_start", {"agent": "synthesis", "label": AGENT_LABELS["synthesis"]})
+                    elif node_name == "synthesis":
+                        agent_timings["pitch_deck"] = time.monotonic()
+                        await publish("agent_start", {"agent": "pitch_deck", "label": AGENT_LABELS["pitch_deck"]})
 
-    except Exception as e:
-        log.error("worker.pipeline_error", run_id=run_id, error=str(e))
-        await publish("pipeline_error", {"error": str(e)})
+        except Exception as e:
+            log.error("worker.pipeline_error", run_id=run_id, error=str(e))
+            await publish("pipeline_error", {"error": str(e)})
 
-    # Persist to Supabase
+    # Persist to Supabase (outside Langfuse span)
     try:
         saved = await save_run(domain, selected_idea, agent_outputs, user_id=user_id)
         actual_run_id = saved["id"] if saved else run_id
     except Exception as e:
         log.error("worker.save_error", run_id=run_id, error=str(e))
-        actual_run_id = run_id
 
     flush()
     await publish("pipeline_done", {"run_id": actual_run_id})

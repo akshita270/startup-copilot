@@ -82,14 +82,12 @@ async def run_market_agent(context: dict) -> dict:
         wiki_context=wiki_summary or "Not available.",
     )
 
-    from utils.langfuse_client import get_trace
     response = await chat_completion(
         system_prompt=SYSTEM_PROMPT,
         user_prompt=prompt,
         temperature=0.5,
         max_tokens=4096,
         agent_name="market_research",
-        trace=get_trace(context.get("run_id", "")),
     )
 
     result = extract_and_parse_json(response)

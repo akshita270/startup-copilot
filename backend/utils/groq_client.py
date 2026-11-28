@@ -23,11 +23,9 @@ async def chat_completion(
     max_tokens: int = 4096,
     retries: int = 3,
     agent_name: str = "unknown",
-    trace=None,
 ) -> str:
-    from utils.langfuse_client import create_generation, end_generation
+    from utils.langfuse_client import agent_generation
     client = get_groq_client()
-    generation = create_generation(trace, agent_name, system_prompt, user_prompt, MODEL)
 
     def _call():
         response = client.chat.completions.create(
@@ -41,31 +39,37 @@ async def chat_completion(
         )
         return response.choices[0].message.content, response.usage
 
-    for attempt in range(retries):
-        try:
-            loop = asyncio.get_running_loop()
-            t0 = time.monotonic()
-            result, usage = await loop.run_in_executor(None, _call)
-            latency = time.monotonic() - t0
-            end_generation(generation, result, {
-                "input": usage.prompt_tokens,
-                "output": usage.completion_tokens,
-                "total": usage.total_tokens,
-                "latency_ms": int(latency * 1000),
-            })
-            return result
-        except Exception as e:
-            err = str(e).lower()
-            if "rate_limit" in err or "429" in err:
-                wait = 5 * (attempt + 1)
-                await asyncio.sleep(wait)
-            elif "timeout" in err or "timed out" in err:
-                end_generation(generation, f"TIMEOUT: {e}")
-                raise RuntimeError(f"Groq API timed out after 30s (attempt {attempt + 1})")
-            elif attempt < retries - 1:
-                await asyncio.sleep(1)
-            else:
-                end_generation(generation, f"ERROR: {e}")
-                raise RuntimeError(f"Groq API error after {retries} attempts: {e}")
+    with agent_generation(agent_name, MODEL, system_prompt, user_prompt) as gen:
+        for attempt in range(retries):
+            try:
+                loop = asyncio.get_running_loop()
+                t0 = time.monotonic()
+                result, usage = await loop.run_in_executor(None, _call)
+                latency = time.monotonic() - t0
+                if gen:
+                    gen.update(
+                        output=result[:4000],
+                        usage_details={
+                            "input": usage.prompt_tokens,
+                            "output": usage.completion_tokens,
+                            "total": usage.total_tokens,
+                        },
+                    )
+                return result
+            except Exception as e:
+                err = str(e).lower()
+                if "rate_limit" in err or "429" in err:
+                    wait = 5 * (attempt + 1)
+                    await asyncio.sleep(wait)
+                elif "timeout" in err or "timed out" in err:
+                    if gen:
+                        gen.update(output=f"TIMEOUT: {e}", level="ERROR")
+                    raise RuntimeError(f"Groq API timed out after 30s (attempt {attempt + 1})")
+                elif attempt < retries - 1:
+                    await asyncio.sleep(1)
+                else:
+                    if gen:
+                        gen.update(output=f"ERROR: {e}", level="ERROR")
+                    raise RuntimeError(f"Groq API error after {retries} attempts: {e}")
 
     raise RuntimeError("Groq API: max retries exceeded")

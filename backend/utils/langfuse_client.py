@@ -1,21 +1,16 @@
 """
-Langfuse tracing client — wraps LLM calls with traces, spans and scores.
+Langfuse v3 tracing client — wraps LLM calls with traces and generations.
 No-ops gracefully when LANGFUSE_PUBLIC_KEY is not set.
 """
+from contextlib import nullcontext
 from functools import lru_cache
-from typing import Optional
 import structlog
 
 log = structlog.get_logger()
 
-_enabled = False
-_langfuse = None
-_active_traces: dict = {}  # run_id -> trace object
-
 
 @lru_cache(maxsize=1)
 def _get_client():
-    global _enabled, _langfuse
     try:
         from config import get_settings
         settings = get_settings()
@@ -27,7 +22,6 @@ def _get_client():
             secret_key=settings.langfuse_secret_key,
             host=settings.langfuse_host,
         )
-        _enabled = True
         log.info("langfuse.initialized")
         return client
     except Exception as e:
@@ -35,75 +29,44 @@ def _get_client():
         return None
 
 
-def create_trace(run_id: str, domain: str, idea_name: str, user_id: str = ""):
+def pipeline_span(run_id: str, domain: str, idea_name: str, user_id: str = ""):
+    """Context manager for the top-level pipeline trace span."""
     client = _get_client()
     if not client:
-        return None
+        return nullcontext(None)
     try:
-        trace = client.trace(
-            id=run_id,
+        return client.start_as_current_span(
             name="pipeline_run",
-            metadata={"domain": domain, "idea": idea_name},
-            user_id=user_id or "anonymous",
-            tags=["pipeline"],
+            metadata={
+                "domain": domain,
+                "idea": idea_name,
+                "run_id": run_id,
+                "user_id": user_id or "anonymous",
+            },
         )
-        _active_traces[run_id] = trace
-        return trace
     except Exception as e:
-        log.warning("langfuse.trace_failed", error=str(e))
-        return None
+        log.warning("langfuse.span_failed", error=str(e))
+        return nullcontext(None)
 
 
-def get_trace(run_id: str):
-    return _active_traces.get(run_id)
-
-
-def create_generation(
-    trace,
-    agent_name: str,
-    system_prompt: str,
-    user_prompt: str,
-    model: str,
-):
-    if not trace:
-        return None
+def agent_generation(agent_name: str, model: str, system_prompt: str, user_prompt: str):
+    """Context manager for a generation observation (one agent's LLM call)."""
+    client = _get_client()
+    if not client:
+        return nullcontext(None)
     try:
-        return trace.generation(
+        return client.start_as_current_observation(
+            as_type="generation",
             name=agent_name,
             model=model,
-            input={"system": system_prompt, "user": user_prompt},
+            input={
+                "system": system_prompt[:2000] if system_prompt else "",
+                "user": user_prompt[:2000] if user_prompt else "",
+            },
         )
     except Exception as e:
         log.warning("langfuse.generation_failed", error=str(e))
-        return None
-
-
-def end_generation(generation, output: str, usage: dict = None):
-    if not generation:
-        return
-    try:
-        generation.end(output=output, usage=usage)
-    except Exception as e:
-        log.warning("langfuse.end_generation_failed", error=str(e))
-
-
-def score_output(trace, generation, agent_name: str, output: str, success: bool):
-    """Score agent output: 1.0 if valid JSON produced, 0.0 if failed."""
-    if not trace:
-        return
-    try:
-        client = _get_client()
-        if not client:
-            return
-        client.score(
-            trace_id=trace.id,
-            observation_id=generation.id if generation else None,
-            name=f"{agent_name}_json_valid",
-            value=1.0 if success else 0.0,
-            comment="JSON parsed successfully" if success else "JSON parse failed",
-        )
-    except Exception as e:
-        log.warning("langfuse.score_failed", error=str(e))
+        return nullcontext(None)
 
 
 def flush():
