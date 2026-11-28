@@ -15,12 +15,12 @@
   --bg-nav: rgba(10, 10, 10, 0.88);
   --border: #262626;
   --border-subtle: #1a1a1a;
-  --accent: #16a34a;
-  --accent-light: #22c55e;
+  --accent: #4f46e5;
+  --accent-light: #6366f1;
   --text-primary: #f0f0f0;
   --text-secondary: #a3a3a3;
   --text-muted: #525252;
-  --success: #22c55e;
+  --success: #6366f1;
   --warning: #f59e0b;
   --error: #ef4444;
   --shadow-card: 0 2px 16px rgba(0,0,0,0.4);
@@ -39,12 +39,12 @@
   --bg-nav: rgba(248, 250, 252, 0.92);
   --border: #e2e8f0;
   --border-subtle: #f1f5f9;
-  --accent: #16a34a;
-  --accent-light: #22c55e;
+  --accent: #4f46e5;
+  --accent-light: #6366f1;
   --text-primary: #0f172a;
   --text-secondary: #475569;
   --text-muted: #94a3b8;
-  --success: #16a34a;
+  --success: #4f46e5;
   --warning: #d97706;
   --error: #dc2626;
   --shadow-card: 0 1px 8px rgba(0,0,0,0.07), 0 0 0 1px rgba(0,0,0,0.04);
@@ -175,9 +175,9 @@ input, textarea, select {
 }
 
 .tag-accent {
-  background: rgba(22,163,74,0.1);
+  background: rgba(79,70,229,0.1);
   color: var(--accent-light);
-  border: 1px solid rgba(22,163,74,0.2);
+  border: 1px solid rgba(79,70,229,0.2);
 }
 
 .tag-success {

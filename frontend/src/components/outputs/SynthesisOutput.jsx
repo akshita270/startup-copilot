@@ -96,8 +96,8 @@ export default function SynthesisOutput({ data }) {
           <span className={styles.sectionLabel}>Key Metrics</span>
           <div className={styles.metricsRow}>
             {key_metrics.map((m, i) => (
-              <div key={i} className={styles.metricCard} style={{ borderTopColor: ["#22c55e", "#22c55e", "#f59e0b", "#0ea5e9"][i % 4] }}>
-                <span className={styles.metricValue} style={{ color: ["#22c55e", "#22c55e", "#f59e0b", "#0ea5e9"][i % 4] }}>{m.value}</span>
+              <div key={i} className={styles.metricCard} style={{ borderTopColor: ["#4f46e5", "#818cf8", "#f59e0b", "#0ea5e9"][i % 4] }}>
+                <span className={styles.metricValue} style={{ color: ["#4f46e5", "#818cf8", "#f59e0b", "#0ea5e9"][i % 4] }}>{m.value}</span>
                 <span className={styles.metricLabel}>{m.metric}</span>
                 <p className={styles.metricDesc}>{m.context}</p>
               </div>
@@ -113,7 +113,7 @@ export default function SynthesisOutput({ data }) {
           <div className={styles.nextSteps}>
             {next_steps.map((s, i) => {
               const prioColors = { Immediate: "#ef4444", "Short-term": "#f59e0b", "Long-term": "#10b981" };
-              const c = prioColors[s.priority] || "#16a34a";
+              const c = prioColors[s.priority] || "#4f46e5";
               return (
                 <div key={i} className={styles.nextStepItem}>
                   <span className={styles.nextStepNum} style={{ background: c + "20", color: c }}>{i + 1}</span>

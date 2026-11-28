@@ -17,8 +17,8 @@
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(ellipse 80% 60% at 50% -10%, rgba(22,163,74,0.14) 0%, transparent 70%),
-    radial-gradient(ellipse 50% 40% at 80% 80%, rgba(163,230,53,0.08) 0%, transparent 60%);
+    radial-gradient(ellipse 80% 60% at 50% -10%, rgba(79,70,229,0.14) 0%, transparent 70%),
+    radial-gradient(ellipse 50% 40% at 80% 80%, rgba(99,102,241,0.06) 0%, transparent 60%);
   pointer-events: none;
 }
 
@@ -49,9 +49,9 @@
   gap: 6px;
   padding: 5px 14px;
   border-radius: 20px;
-  background: rgba(234,179,8,0.12);
-  border: 1px solid rgba(234,179,8,0.3);
-  color: #ca8a04;
+  background: rgba(79,70,229,0.12);
+  border: 1px solid rgba(79,70,229,0.3);
+  color: #818cf8;
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.03em;
@@ -59,9 +59,9 @@
 }
 
 [data-theme="light"] .heroBadge {
-  color: #92400e;
-  background: rgba(234,179,8,0.1);
-  border-color: rgba(234,179,8,0.25);
+  color: #4f46e5;
+  background: rgba(79,70,229,0.08);
+  border-color: rgba(79,70,229,0.2);
 }
 
 .heroTitle {
@@ -74,11 +74,11 @@
 }
 
 .heroAccent {
-  color: #a3e635;
+  color: #818cf8;
 }
 
 [data-theme="light"] .heroAccent {
-  color: #4d7c0f;
+  color: #4f46e5;
 }
 
 .heroSub {
@@ -156,7 +156,7 @@
 
 .inputWrap:focus-within {
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(22,163,74,0.12);
+  box-shadow: 0 0 0 3px rgba(79,70,229,0.12);
 }
 
 .input {
@@ -202,7 +202,7 @@
 .chip:hover {
   border-color: var(--accent);
   color: var(--accent-light);
-  background: rgba(22,163,74,0.07);
+  background: rgba(79,70,229,0.07);
 }
 
 /* ── Ideas section ────────────────────────────────────── */
@@ -266,7 +266,7 @@
 .customToggleActive {
   border-color: var(--accent);
   color: var(--accent-light);
-  background: rgba(22,163,74,0.05);
+  background: rgba(79,70,229,0.05);
 }
 
 .customInput {
@@ -284,7 +284,7 @@
 }
 
 .customInput:focus {
-  box-shadow: 0 0 0 3px rgba(22,163,74,0.12);
+  box-shadow: 0 0 0 3px rgba(79,70,229,0.12);
 }
 
 /* ── CTA row ──────────────────────────────────────────── */
