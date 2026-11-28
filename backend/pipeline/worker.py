@@ -73,8 +73,14 @@ async def run_pipeline_job(job: dict, redis) -> None:
                         continue
 
                     agent_data = node_output.get(node_name, {})
+                    errors_list = node_output.get("errors", [])
                     latency_ms = int((time.monotonic() - agent_timings.get(node_name, pipeline_start)) * 1000)
                     success = bool(agent_data)
+                    error_msg = None
+                    if not success and errors_list:
+                        # pick the most recent error for this agent
+                        agent_errors = [e for e in errors_list if e.startswith(node_name)]
+                        error_msg = (agent_errors[-1] if agent_errors else errors_list[-1])[:500]
 
                     await publish("agent_done", {
                         "agent": node_name,
@@ -89,7 +95,7 @@ async def run_pipeline_job(job: dict, redis) -> None:
                         run_id=run_id,
                         success=success,
                         latency_ms=latency_ms,
-                        error=None,
+                        error=error_msg,
                     ))
                     if lf_span:
                         try:

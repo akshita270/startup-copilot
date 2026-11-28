@@ -82,17 +82,24 @@ async def run_market_agent(context: dict) -> dict:
         wiki_context=wiki_summary or "Not available.",
     )
 
-    response = await chat_completion(
-        system_prompt=SYSTEM_PROMPT,
-        user_prompt=prompt,
-        temperature=0.5,
-        max_tokens=4096,
-        agent_name="market_research",
-    )
+    last_error = None
+    for attempt in range(2):
+        try:
+            response = await chat_completion(
+                system_prompt=SYSTEM_PROMPT,
+                user_prompt=prompt,
+                temperature=0.5,
+                max_tokens=4096,
+                agent_name="market_research",
+            )
+            result = extract_and_parse_json(response)
+            result["web_sources"] = sources
+            validated = MarketResearchOutput(**result)
+            return validated.model_dump()
+        except Exception as e:
+            last_error = e
+            if attempt == 0:
+                import asyncio
+                await asyncio.sleep(1)
 
-    result = extract_and_parse_json(response)
-    result["web_sources"] = sources
-
-    # Pydantic validation
-    validated = MarketResearchOutput(**result)
-    return validated.model_dump()
+    raise last_error

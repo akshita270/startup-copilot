@@ -21,10 +21,11 @@ const AGENT_LABELS = {
 };
 
 function RateBar({ value, color }) {
+  const pct = Math.round(value * 10) / 10;
   return (
     <div className={styles.rateBarWrap}>
-      <div className={styles.rateBar} style={{ width: `${value}%`, background: color }} />
-      <span className={styles.rateLabel}>{value}%</span>
+      <div className={styles.rateBar} style={{ width: `${pct}%`, background: color }} />
+      <span className={styles.rateLabel}>{pct}%</span>
     </div>
   );
 }
@@ -180,7 +181,7 @@ export default function EvalsPage() {
                   <RateBar value={m.success_rate} color="#10b981" />
                 </span>
                 <span className={styles.cell}>
-                  <RateBar value={100 - m.success_rate} color={100 - m.success_rate > 20 ? "#ef4444" : "#3a3a5a"} />
+                  <RateBar value={Math.round((100 - m.success_rate) * 10) / 10} color={(100 - m.success_rate) > 20 ? "#ef4444" : "#6b7280"} />
                 </span>
                 <span className={styles.cell}>
                   <LatencyBar ms={m.avg_latency_ms} max={maxLatency} />

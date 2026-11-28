@@ -82,14 +82,23 @@ async def run_mvp_agent(context: dict) -> dict:
         ) or "N/A",
     )
 
-    response = await chat_completion(
-        system_prompt=SYSTEM_PROMPT,
-        user_prompt=prompt,
-        temperature=0.5,
-        max_tokens=8192,
-        agent_name="mvp_plan",
-    )
+    last_error = None
+    for attempt in range(2):
+        try:
+            response = await chat_completion(
+                system_prompt=SYSTEM_PROMPT,
+                user_prompt=prompt,
+                temperature=0.5,
+                max_tokens=4096,
+                agent_name="mvp_plan",
+            )
+            result = extract_and_parse_json(response)
+            validated = MvpPlanOutput(**result)
+            return validated.model_dump()
+        except Exception as e:
+            last_error = e
+            if attempt == 0:
+                import asyncio
+                await asyncio.sleep(1)
 
-    result = extract_and_parse_json(response)
-    validated = MvpPlanOutput(**result)
-    return validated.model_dump()
+    raise last_error

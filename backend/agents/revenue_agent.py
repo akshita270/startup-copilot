@@ -78,24 +78,32 @@ async def run_revenue_agent(context: dict) -> dict:
         positioning=pos_strategy,
     )
 
-    response = await chat_completion(
-        system_prompt=SYSTEM_PROMPT,
-        user_prompt=prompt,
-        temperature=0.5,
-        max_tokens=4096,
-        agent_name="revenue_model",
-    )
+    last_error = None
+    for attempt in range(2):
+        try:
+            response = await chat_completion(
+                system_prompt=SYSTEM_PROMPT,
+                user_prompt=prompt,
+                temperature=0.5,
+                max_tokens=4096,
+                agent_name="revenue_model",
+            )
+            result = extract_and_parse_json(response)
 
-    result = extract_and_parse_json(response)
+            # Calculator tool — recompute unit economics from LLM-generated estimates
+            unit_econ = result.get("unit_economics", {})
+            arpu_str = unit_econ.get("arpu_estimate", "")
+            cac_str = unit_econ.get("cac_estimate", "")
+            if arpu_str and cac_str:
+                calculated = calculate_unit_economics(arpu_str=arpu_str, cac_str=cac_str)
+                result["unit_economics"]["calculated"] = calculated
 
-    # Calculator tool — recompute unit economics from LLM-generated estimates
-    unit_econ = result.get("unit_economics", {})
-    arpu_str = unit_econ.get("arpu_estimate", "")
-    cac_str = unit_econ.get("cac_estimate", "")
+            validated = RevenueModelOutput(**result)
+            return validated.model_dump()
+        except Exception as e:
+            last_error = e
+            if attempt == 0:
+                import asyncio
+                await asyncio.sleep(1)
 
-    if arpu_str and cac_str:
-        calculated = calculate_unit_economics(arpu_str=arpu_str, cac_str=cac_str)
-        result["unit_economics"]["calculated"] = calculated
-
-    validated = RevenueModelOutput(**result)
-    return validated.model_dump()
+    raise last_error
