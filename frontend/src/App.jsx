@@ -3,6 +3,7 @@ import { Toaster } from "react-hot-toast";
 
 import { AuthProvider } from "./contexts/AuthContext";
 import ProtectedRoute from "./components/ProtectedRoute";
+import AdminRoute from "./components/AdminRoute";
 
 import Navbar from "./components/Navbar";
 import LoginPage from "./pages/LoginPage";
@@ -35,7 +36,7 @@ export default function App() {
                       <Route path="/results/:runId" element={<ResultsPage />}  />
                       <Route path="/history"        element={<HistoryPage />}  />
                       <Route path="/history/:runId" element={<RunDetailPage />} />
-                      <Route path="/evals"          element={<EvalsPage />}    />
+                      <Route path="/evals" element={<AdminRoute><EvalsPage /></AdminRoute>} />
                     </Routes>
                   </main>
                 </div>

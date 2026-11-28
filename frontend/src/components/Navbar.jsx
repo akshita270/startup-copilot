@@ -9,10 +9,13 @@ export default function Navbar() {
   const navigate     = useNavigate();
   const { user, signOut } = useAuth();
 
+  const adminEmails = (import.meta.env.VITE_ADMIN_EMAILS || "").split(",").map(e => e.trim().toLowerCase());
+  const isAdmin = user?.email && adminEmails.includes(user.email.toLowerCase());
+
   const links = [
     { to: "/",        label: "Home",    Icon: Home      },
     { to: "/history", label: "History", Icon: History   },
-    { to: "/evals",   label: "Evals",   Icon: BarChart2 },
+    ...(isAdmin ? [{ to: "/evals", label: "Evals", Icon: BarChart2 }] : []),
   ];
 
   const handleLogout = async () => {
