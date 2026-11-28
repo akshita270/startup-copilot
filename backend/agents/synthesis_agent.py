@@ -4,6 +4,7 @@ Combines all prior outputs into a clean executive summary / startup brief.
 """
 from utils.json_parser import extract_and_parse_json
 from utils.groq_client import chat_completion
+from agents.schemas import SynthesisOutput
 
 SYSTEM_PROMPT = """You are a senior startup advisor and storyteller.
 You synthesize complex research into clear, compelling executive briefs.
@@ -106,4 +107,6 @@ async def run_synthesis_agent(context: dict) -> dict:
         max_tokens=2000,
     )
 
-    return extract_and_parse_json(response)
+    result = extract_and_parse_json(response)
+    validated = SynthesisOutput(**result)
+    return validated.model_dump()

@@ -1,9 +1,11 @@
 """
 Agent 4 — Revenue Model
-Suggests 2-3 monetization strategies with pros/cons and a recommendation.
+Uses Calculator tool to validate unit economics after LLM generation + Pydantic validation.
 """
 from utils.json_parser import extract_and_parse_json
 from utils.groq_client import chat_completion
+from agents.tools import calculate_unit_economics
+from agents.schemas import RevenueModelOutput
 
 SYSTEM_PROMPT = """You are a startup revenue and business model strategist.
 You design pragmatic, validated monetization strategies for early-stage companies.
@@ -34,7 +36,7 @@ Return a JSON object with exactly these keys:
       "pros": ["pro 1", "pro 2", "pro 3"],
       "cons": ["con 1", "con 2"],
       "best_for": "what stage/type of company this works best for",
-      "arpu_estimate": "estimated avg revenue per user"
+      "arpu_estimate": "estimated avg revenue per user e.g. $49"
     }}
   ],
   "recommended_model": "name of recommended primary model",
@@ -45,6 +47,7 @@ Return a JSON object with exactly these keys:
     "year3": {{"customers": 2000, "mrr": "$150,000", "arr": "$1,800,000"}}
   }},
   "unit_economics": {{
+    "arpu_estimate": "e.g. $49",
     "cac_estimate": "e.g. $120",
     "ltv_estimate": "e.g. $960",
     "ltv_cac_ratio": "e.g. 8:1",
@@ -59,13 +62,20 @@ async def run_revenue_agent(context: dict) -> dict:
     idea = context.get("selected_idea", {})
     market = context.get("market_research", {})
     competitor = context.get("competitor", {})
+
+    tam = market.get("tam", {})
+    tam_value = tam.get("value", "Unknown") if isinstance(tam, dict) else str(tam)
+
+    pos = competitor.get("positioning_recommendation", {})
+    pos_strategy = pos.get("strategy", "N/A") if isinstance(pos, dict) else str(pos)
+
     prompt = USER_TEMPLATE.format(
         name=idea.get("name", "Unknown"),
         problem=idea.get("problem", ""),
         target_user=idea.get("target_user", ""),
         category=idea.get("category", "SaaS"),
-        tam=market.get("tam", {}).get("value", "Unknown"),
-        positioning=competitor.get("positioning_recommendation", {}).get("strategy", "N/A"),
+        tam=tam_value,
+        positioning=pos_strategy,
     )
 
     response = await chat_completion(
@@ -75,4 +85,16 @@ async def run_revenue_agent(context: dict) -> dict:
         max_tokens=2000,
     )
 
-    return extract_and_parse_json(response)
+    result = extract_and_parse_json(response)
+
+    # Calculator tool — recompute unit economics from LLM-generated estimates
+    unit_econ = result.get("unit_economics", {})
+    arpu_str = unit_econ.get("arpu_estimate", "")
+    cac_str = unit_econ.get("cac_estimate", "")
+
+    if arpu_str and cac_str:
+        calculated = calculate_unit_economics(arpu_str=arpu_str, cac_str=cac_str)
+        result["unit_economics"]["calculated"] = calculated
+
+    validated = RevenueModelOutput(**result)
+    return validated.model_dump()

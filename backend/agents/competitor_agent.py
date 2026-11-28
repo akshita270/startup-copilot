@@ -1,9 +1,11 @@
 """
 Agent 3 — Competitor Analysis
-Identifies real competitors and finds the gap/opportunity.
+Uses Tavily search to find real competitors, then LLM + Pydantic validation.
 """
 from utils.json_parser import extract_and_parse_json
 from utils.groq_client import chat_completion
+from agents.tools import tavily_search, format_search_results
+from agents.schemas import CompetitorOutput
 
 SYSTEM_PROMPT = """You are a competitive intelligence analyst specializing in startup landscapes.
 You identify real, named competitors with accurate information and strategic positioning gaps.
@@ -15,6 +17,9 @@ Startup: {name}
 Tagline: {tagline}
 Domain: {domain}
 Market context: {opportunity_summary}
+
+=== REAL WEB RESEARCH ON COMPETITORS ===
+{web_context}
 
 Return a JSON object with exactly these keys:
 {{
@@ -46,17 +51,26 @@ Return a JSON object with exactly these keys:
   }}
 }}
 
-Include exactly 4-5 real competitors."""
+Include exactly 4-5 real competitors. Use the web research to identify real companies."""
 
 
 async def run_competitor_agent(context: dict) -> dict:
     idea = context.get("selected_idea", {})
     market = context.get("market_research", {})
+    domain = context.get("domain", "")
+
+    # Tool call — search for real competitors
+    search_query = f"{idea.get('name', '')} {domain} competitors alternatives startups 2024"
+    search_results = await tavily_search(search_query, max_results=5)
+    web_context = format_search_results(search_results)
+    sources = [r["url"] for r in search_results if r.get("url")]
+
     prompt = USER_TEMPLATE.format(
         name=idea.get("name", "Unknown"),
         tagline=idea.get("tagline", ""),
-        domain=context.get("domain", ""),
+        domain=domain,
         opportunity_summary=market.get("opportunity_summary", "N/A"),
+        web_context=web_context,
     )
 
     response = await chat_completion(
@@ -66,4 +80,8 @@ async def run_competitor_agent(context: dict) -> dict:
         max_tokens=2000,
     )
 
-    return extract_and_parse_json(response)
+    result = extract_and_parse_json(response)
+    result["web_sources"] = sources
+
+    validated = CompetitorOutput(**result)
+    return validated.model_dump()

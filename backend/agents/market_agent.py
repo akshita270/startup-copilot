@@ -1,9 +1,12 @@
 """
 Agent 2 — Market Research
-Produces TAM/SAM/SOM, trends, customer persona, pain points, and opportunity summary.
+Uses Tavily search + Wikipedia for real context, then LLM + Pydantic validation.
 """
+import asyncio
 from utils.groq_client import chat_completion
 from utils.json_parser import extract_and_parse_json
+from agents.tools import tavily_search, wikipedia_search, format_search_results
+from agents.schemas import MarketResearchOutput
 
 SYSTEM_PROMPT = """You are a senior market research analyst with expertise in startup markets.
 You MUST respond with ONLY a valid JSON object. No explanation, no markdown, no code fences.
@@ -16,6 +19,12 @@ Tagline: {tagline}
 Problem: {problem}
 Target User: {target_user}
 Domain: {domain}
+
+=== REAL WEB RESEARCH (use this to ground your analysis) ===
+{web_context}
+
+=== DOMAIN BACKGROUND (Wikipedia) ===
+{wiki_context}
 
 Respond with ONLY this JSON object (no other text before or after):
 {{
@@ -43,17 +52,34 @@ Respond with ONLY this JSON object (no other text before or after):
   "opportunity_summary": "2-3 sentence summary of the market opportunity."
 }}
 
-Replace ALL placeholder values with real specific content for {name} in the {domain} space."""
+Replace ALL placeholder values with real specific content for {name} in the {domain} space.
+Use the web research above to inform your TAM/SAM/SOM numbers and market trends."""
 
 
 async def run_market_agent(context: dict) -> dict:
     idea = context.get("selected_idea", {})
+    domain = context.get("domain", "")
+
+    # Tool calls — run Tavily and Wikipedia in parallel
+    search_query = f"{idea.get('name', '')} {domain} market size TAM industry analysis 2024"
+    wiki_query = f"{domain} industry market overview"
+
+    search_results, wiki_summary = await asyncio.gather(
+        tavily_search(search_query, max_results=5),
+        wikipedia_search(wiki_query, sentences=6),
+    )
+
+    web_context = format_search_results(search_results)
+    sources = [r["url"] for r in search_results if r.get("url")]
+
     prompt = USER_TEMPLATE.format(
         name=idea.get("name", "Unknown"),
         tagline=idea.get("tagline", ""),
         problem=idea.get("problem", ""),
         target_user=idea.get("target_user", ""),
-        domain=context.get("domain", ""),
+        domain=domain,
+        web_context=web_context,
+        wiki_context=wiki_summary or "Not available.",
     )
 
     response = await chat_completion(
@@ -63,4 +89,9 @@ async def run_market_agent(context: dict) -> dict:
         max_tokens=2000,
     )
 
-    return extract_and_parse_json(response)
+    result = extract_and_parse_json(response)
+    result["web_sources"] = sources
+
+    # Pydantic validation
+    validated = MarketResearchOutput(**result)
+    return validated.model_dump()

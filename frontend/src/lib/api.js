@@ -31,13 +31,28 @@ export const api = {
     return res.json();
   },
 
-  // Returns a raw Response for SSE streaming
+  // Start the pipeline, returns { run_id }
   async runPipeline(domain, selectedIdea, runId = null) {
     const headers = await authHeaders();
-    return fetch(`${BASE_URL}/api/run-pipeline`, {
+    const res = await fetch(`${BASE_URL}/api/run-pipeline`, {
       method: "POST",
       headers,
       body: JSON.stringify({ domain, selected_idea: selectedIdea, run_id: runId }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ detail: "Pipeline failed to start" }));
+      throw new Error(err.detail || "Pipeline failed to start");
+    }
+    return res.json(); // { run_id, status }
+  },
+
+  // Returns a raw SSE Response for streaming pipeline events
+  async streamPipeline(runId) {
+    const { data: { session } } = await supabase.auth.getSession();
+    const token = session?.access_token;
+    if (!token) throw new Error("Not authenticated");
+    return fetch(`${BASE_URL}/api/pipeline-stream/${runId}`, {
+      headers: { Authorization: `Bearer ${token}` },
     });
   },
 

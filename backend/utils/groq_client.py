@@ -10,7 +10,7 @@ def get_groq_client() -> Groq:
     global _client
     if _client is None:
         settings = get_settings()
-        _client = Groq(api_key=settings.groq_api_key)
+        _client = Groq(api_key=settings.groq_api_key, timeout=30.0)
     return _client
 
 
@@ -19,17 +19,13 @@ async def chat_completion(
     user_prompt: str,
     temperature: float = 0.7,
     max_tokens: int = 4096,
-    retries: int = 5,
+    retries: int = 3,
 ) -> str:
-    """
-    Call Groq chat completion with retry + exponential backoff.
-    Runs the sync Groq SDK call in a thread pool to avoid blocking the event loop.
-    """
     client = get_groq_client()
 
     def _call():
         response = client.chat.completions.create(
-            model="llama-3.3-70b-versatile",
+            model="openai/gpt-oss-20b",
             messages=[
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_prompt},
@@ -41,14 +37,16 @@ async def chat_completion(
 
     for attempt in range(retries):
         try:
-            result = await asyncio.get_event_loop().run_in_executor(None, _call)
+            loop = asyncio.get_running_loop()
+            result = await loop.run_in_executor(None, _call)
             return result
         except Exception as e:
             err = str(e).lower()
             if "rate_limit" in err or "429" in err:
                 wait = 5 * (attempt + 1)
-                print(f"[Groq] Rate limit hit, waiting {wait}s (attempt {attempt+1})")
                 await asyncio.sleep(wait)
+            elif "timeout" in err or "timed out" in err:
+                raise RuntimeError(f"Groq API timed out after 30s (attempt {attempt + 1})")
             elif attempt < retries - 1:
                 await asyncio.sleep(1)
             else:

@@ -33,10 +33,14 @@ export function usePipeline() {
     setStatus("running");
 
     try {
-      const response = await api.runPipeline(domain, selectedIdea);
+      // Step 1: enqueue the job, get run_id back
+      const { run_id } = await api.runPipeline(domain, selectedIdea);
+
+      // Step 2: open SSE stream for that run_id
+      const response = await api.streamPipeline(run_id);
       if (!response.ok) {
-        const err = await response.json().catch(() => ({ detail: "Server error" }));
-        throw new Error(err.detail || "Pipeline failed to start");
+        const err = await response.json().catch(() => ({ detail: "Stream error" }));
+        throw new Error(err.detail || "Failed to connect to pipeline stream");
       }
 
       const reader = response.body.getReader();

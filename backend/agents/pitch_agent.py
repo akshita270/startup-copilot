@@ -4,6 +4,7 @@ Produces a slide-by-slide outline for an investor pitch deck.
 """
 from utils.json_parser import extract_and_parse_json
 from utils.groq_client import chat_completion
+from agents.schemas import PitchDeckOutput
 
 SYSTEM_PROMPT = """You are an expert pitch deck consultant who has helped startups raise from top-tier VCs.
 You write compelling, investor-grade pitch narratives with strong data and clear storytelling.
@@ -110,7 +111,7 @@ Return a JSON object with exactly this structure:
   ]
 }}
 
-Fill in ALL key_points and speaker_notes with specific, relevant content for THIS startup — not placeholders."""
+Fill in ALL key_points and speaker_notes with specific, relevant content for THIS startup."""
 
 
 async def run_pitch_agent(context: dict) -> dict:
@@ -153,4 +154,6 @@ async def run_pitch_agent(context: dict) -> dict:
         max_tokens=2000,
     )
 
-    return extract_and_parse_json(response)
+    result = extract_and_parse_json(response)
+    validated = PitchDeckOutput(**result)
+    return validated.model_dump()

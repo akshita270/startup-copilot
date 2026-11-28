@@ -1,9 +1,10 @@
 """
 Agent 5 — MVP Planner
-Defines v1 features, tech stack, timeline, and team roles.
+LLM + Pydantic output validation.
 """
 from utils.json_parser import extract_and_parse_json
 from utils.groq_client import chat_completion
+from agents.schemas import MvpPlanOutput
 
 SYSTEM_PROMPT = """You are a CTO-level technical advisor for early-stage startups.
 You design lean, practical MVPs that validate core assumptions without over-engineering.
@@ -68,6 +69,7 @@ async def run_mvp_agent(context: dict) -> dict:
     idea = context.get("selected_idea", {})
     revenue = context.get("revenue_model", {})
     competitor = context.get("competitor", {})
+
     prompt = USER_TEMPLATE.format(
         name=idea.get("name", "Unknown"),
         problem=idea.get("problem", ""),
@@ -75,7 +77,8 @@ async def run_mvp_agent(context: dict) -> dict:
         category=idea.get("category", "SaaS"),
         revenue_model=revenue.get("recommended_model", "SaaS Subscription"),
         differentiators=", ".join(
-            competitor.get("positioning_recommendation", {}).get("key_differentiators", [])
+            (competitor.get("positioning_recommendation", {}) or {}).get("key_differentiators", [])
+            if isinstance(competitor.get("positioning_recommendation"), dict) else []
         ) or "N/A",
     )
 
@@ -83,7 +86,9 @@ async def run_mvp_agent(context: dict) -> dict:
         system_prompt=SYSTEM_PROMPT,
         user_prompt=prompt,
         temperature=0.5,
-        max_tokens=2000,
+        max_tokens=4096,
     )
 
-    return extract_and_parse_json(response)
+    result = extract_and_parse_json(response)
+    validated = MvpPlanOutput(**result)
+    return validated.model_dump()

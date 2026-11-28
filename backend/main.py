@@ -1,12 +1,19 @@
 import asyncio
 import json
 import uuid
+from contextlib import asynccontextmanager
 from typing import AsyncGenerator, Optional
 
-from fastapi import FastAPI, HTTPException, Depends
+import sentry_sdk
+import structlog
+from fastapi import BackgroundTasks, FastAPI, HTTPException, Depends, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel
+from redis import asyncio as aioredis
+from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
+from slowapi.util import get_remote_address
 
 from config import get_settings
 from database import save_run, get_runs, get_run_by_id, update_run
@@ -18,24 +25,83 @@ from agents.revenue_agent import run_revenue_agent
 from agents.mvp_agent import run_mvp_agent
 from agents.synthesis_agent import run_synthesis_agent
 from agents.pitch_agent import run_pitch_agent
+from pipeline.worker import run_pipeline_job
 from pptx_generator import generate_presentation
 from pdf_generator import generate_pdf
 
-settings = get_settings()
+# ---------------------------------------------------------------------------
+# Bootstrap
+# ---------------------------------------------------------------------------
 
-app = FastAPI(title="StartupAI API", version="1.0.0")
+settings = get_settings()
+log = structlog.get_logger()
+
+structlog.configure(
+    processors=[
+        structlog.contextvars.merge_contextvars,
+        structlog.processors.TimeStamper(fmt="iso"),
+        structlog.processors.add_log_level,
+        structlog.processors.JSONRenderer(),
+    ]
+)
+
+if settings.sentry_dsn:
+    sentry_sdk.init(dsn=settings.sentry_dsn, traces_sample_rate=0.1)
+
+limiter = Limiter(key_func=get_remote_address)
+
+_redis: Optional[aioredis.Redis] = None
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    global _redis
+    _redis = aioredis.from_url(settings.redis_url, decode_responses=True)
+    log.info("redis.connected", url=settings.redis_url)
+    yield
+    await _redis.aclose()
+    log.info("redis.disconnected")
+
+
+def get_redis() -> aioredis.Redis:
+    if _redis is None:
+        raise RuntimeError("Redis not initialized")
+    return _redis
+
+
+app = FastAPI(title="StartupAI API", version="2.0.0", lifespan=lifespan)
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[settings.frontend_url, "http://localhost:5173"],
+    allow_origins=[
+        "http://localhost:5173",
+        "http://localhost:5174",
+        "http://127.0.0.1:5173",
+        "http://127.0.0.1:5174",
+        settings.frontend_url,
+    ],
     allow_credentials=True,
-    allow_methods=["*"],
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"],
     allow_headers=["*"],
+    expose_headers=["*"],
+    max_age=600,
 )
 
 
+@app.middleware("http")
+async def correlation_id_middleware(request: Request, call_next):
+    request_id = request.headers.get("X-Request-ID", str(uuid.uuid4()))
+    structlog.contextvars.clear_contextvars()
+    structlog.contextvars.bind_contextvars(request_id=request_id)
+    response = await call_next(request)
+    response.headers["X-Request-ID"] = request_id
+    return response
+
+
 # ---------------------------------------------------------------------------
-# Request / Response models
+# Request models
 # ---------------------------------------------------------------------------
 
 class IdeaRequest(BaseModel):
@@ -55,20 +121,33 @@ class RegenerateRequest(BaseModel):
 
 
 # ---------------------------------------------------------------------------
-# Health check (public — no auth required)
+# Health check
 # ---------------------------------------------------------------------------
 
 @app.get("/health")
 async def health():
-    return {"status": "ok", "version": "1.0.0"}
+    redis_ok = False
+    try:
+        redis = get_redis()
+        await redis.ping()
+        redis_ok = True
+    except Exception:
+        pass
+    return {
+        "status": "ok" if redis_ok else "degraded",
+        "version": "2.0.0",
+        "redis": "ok" if redis_ok else "unavailable",
+    }
 
 
 # ---------------------------------------------------------------------------
-# Step 1 — Generate ideas (quick, non-streaming)
+# Step 1 — Generate ideas
 # ---------------------------------------------------------------------------
 
 @app.post("/api/generate-ideas")
+@limiter.limit("10/minute")
 async def generate_ideas(
+    request: Request,
     req: IdeaRequest,
     user_id: str = Depends(get_current_user_id),
 ):
@@ -76,71 +155,23 @@ async def generate_ideas(
         raise HTTPException(status_code=400, detail="Domain cannot be empty")
     try:
         ideas = await run_idea_agent(req.domain.strip())
+        log.info("ideas.generated", user_id=user_id, domain=req.domain)
         return {"ideas": ideas}
     except Exception as e:
+        log.error("ideas.error", user_id=user_id, error=str(e))
         raise HTTPException(status_code=500, detail=str(e))
 
 
 # ---------------------------------------------------------------------------
-# Step 2 — Run full pipeline via Server-Sent Events
+# Step 2 — Start pipeline (enqueue job, return run_id immediately)
 # ---------------------------------------------------------------------------
 
-AGENT_SEQUENCE = [
-    ("market_research",  "Market Research",       run_market_agent),
-    ("competitor",       "Competitor Analysis",   run_competitor_agent),
-    ("revenue_model",    "Revenue Model",         run_revenue_agent),
-    ("mvp_plan",         "MVP Planner",           run_mvp_agent),
-    ("synthesis",        "Synthesis",             run_synthesis_agent),
-    ("pitch_deck",       "Pitch Generator",       run_pitch_agent),
-]
-
-# Inter-agent delay (seconds) to respect Groq free-tier rate limits
-AGENT_DELAY = 2
-
-
-async def pipeline_event_stream(
-    domain: str, selected_idea: dict, run_id: str, user_id: str
-) -> AsyncGenerator[str, None]:
-    """
-    Streams SSE events to the frontend:
-      - agent_start   : {agent, label}
-      - agent_done    : {agent, label, output}
-      - agent_error   : {agent, label, error}
-      - pipeline_done : {run_id}
-    """
-
-    def sse(event: str, data: dict) -> str:
-        return f"event: {event}\ndata: {json.dumps(data)}\n\n"
-
-    agent_outputs: dict = {}
-    context: dict = {"domain": domain, "selected_idea": selected_idea}
-
-    for key, label, agent_fn in AGENT_SEQUENCE:
-        yield sse("agent_start", {"agent": key, "label": label})
-        try:
-            output = await agent_fn(context)
-            agent_outputs[key] = output
-            context[key] = output          # pass forward to next agents
-            yield sse("agent_done", {"agent": key, "label": label, "output": output})
-        except Exception as e:
-            error_msg = str(e)
-            agent_outputs[key] = {"error": error_msg}
-            yield sse("agent_error", {"agent": key, "label": label, "error": error_msg})
-
-        # Small delay between agents
-        if key != AGENT_SEQUENCE[-1][0]:
-            await asyncio.sleep(AGENT_DELAY)
-
-    # Persist to database with user_id
-    saved = await save_run(domain, selected_idea, agent_outputs, user_id=user_id)
-    actual_run_id = saved["id"] if saved else run_id
-
-    yield sse("pipeline_done", {"run_id": actual_run_id})
-
-
 @app.post("/api/run-pipeline")
+@limiter.limit("5/minute")
 async def run_pipeline(
+    request: Request,
     req: PipelineRequest,
+    background_tasks: BackgroundTasks,
     user_id: str = Depends(get_current_user_id),
 ):
     if not req.domain.strip():
@@ -149,14 +180,74 @@ async def run_pipeline(
         raise HTTPException(status_code=400, detail="No idea selected")
 
     run_id = req.run_id or str(uuid.uuid4())
+    redis = get_redis()
+
+    job = {
+        "run_id": run_id,
+        "domain": req.domain.strip(),
+        "selected_idea": req.selected_idea,
+        "user_id": user_id,
+    }
+
+    # Enqueue job to Redis list (durable, survives SSE disconnect)
+    await redis.lpush("pipeline:queue", json.dumps(job))
+
+    # FastAPI BackgroundTask picks it up and runs LangGraph
+    background_tasks.add_task(run_pipeline_job, job, redis)
+
+    log.info("pipeline.enqueued", run_id=run_id, user_id=user_id)
+    return {"run_id": run_id, "status": "queued"}
+
+
+# ---------------------------------------------------------------------------
+# Step 3 — SSE stream: subscribe to Redis pubsub for a run
+# ---------------------------------------------------------------------------
+
+@app.get("/api/pipeline-stream/{run_id}")
+async def stream_pipeline(
+    run_id: str,
+    user_id: str = Depends(get_current_user_id),
+):
+    redis = get_redis()
+
+    async def event_generator() -> AsyncGenerator[str, None]:
+        store_key = f"pipeline:{run_id}:events"
+
+        # Replay any events already stored (handles race where pipeline finishes first)
+        stored = await redis.lrange(store_key, 0, -1)
+        for raw in stored:
+            data = json.loads(raw)
+            event_name = data.pop("event", "message")
+            yield f"event: {event_name}\ndata: {json.dumps(data)}\n\n"
+            if event_name in ("pipeline_done", "pipeline_error"):
+                return  # pipeline already finished, no need to subscribe
+
+        # Subscribe for live events (pipeline still running)
+        pubsub = redis.pubsub()
+        await pubsub.subscribe(f"pipeline:{run_id}")
+        log.info("sse.subscribed", run_id=run_id, user_id=user_id)
+
+        try:
+            async for message in pubsub.listen():
+                if message["type"] != "message":
+                    continue
+
+                data = json.loads(message["data"])
+                event_name = data.pop("event", "message")
+                yield f"event: {event_name}\ndata: {json.dumps(data)}\n\n"
+
+                if event_name in ("pipeline_done", "pipeline_error"):
+                    break
+        except asyncio.CancelledError:
+            pass
+        finally:
+            await pubsub.unsubscribe(f"pipeline:{run_id}")
+            log.info("sse.unsubscribed", run_id=run_id)
 
     return StreamingResponse(
-        pipeline_event_stream(req.domain.strip(), req.selected_idea, run_id, user_id),
+        event_generator(),
         media_type="text/event-stream",
-        headers={
-            "Cache-Control": "no-cache",
-            "X-Accel-Buffering": "no",
-        },
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
 
 
@@ -164,37 +255,40 @@ async def run_pipeline(
 # Regenerate a single agent
 # ---------------------------------------------------------------------------
 
+AGENT_MAP = {
+    "market_research": run_market_agent,
+    "competitor": run_competitor_agent,
+    "revenue_model": run_revenue_agent,
+    "mvp_plan": run_mvp_agent,
+    "synthesis": run_synthesis_agent,
+    "pitch_deck": run_pitch_agent,
+}
+
+
 @app.post("/api/regenerate")
 async def regenerate_agent(
     req: RegenerateRequest,
     user_id: str = Depends(get_current_user_id),
 ):
-    agent_map = {
-        "market_research": run_market_agent,
-        "competitor":      run_competitor_agent,
-        "revenue_model":   run_revenue_agent,
-        "mvp_plan":        run_mvp_agent,
-        "synthesis":       run_synthesis_agent,
-        "pitch_deck":      run_pitch_agent,
-    }
-    if req.agent_name not in agent_map:
+    if req.agent_name not in AGENT_MAP:
         raise HTTPException(status_code=400, detail=f"Unknown agent: {req.agent_name}")
 
     try:
-        output = await agent_map[req.agent_name](req.context)
-        # Persist updated output
+        output = await AGENT_MAP[req.agent_name](req.context)
         run = await get_run_by_id(req.run_id)
         if run:
             outputs = run.get("agent_outputs", {})
             outputs[req.agent_name] = output
             await update_run(req.run_id, {"agent_outputs": outputs})
+        log.info("agent.regenerated", agent=req.agent_name, run_id=req.run_id)
         return {"agent": req.agent_name, "output": output}
     except Exception as e:
+        log.error("agent.regenerate_error", agent=req.agent_name, error=str(e))
         raise HTTPException(status_code=500, detail=str(e))
 
 
 # ---------------------------------------------------------------------------
-# Generate & download PPTX
+# PPTX download
 # ---------------------------------------------------------------------------
 
 @app.post("/api/generate-pptx/{run_id}")
@@ -230,7 +324,7 @@ async def generate_pptx(
 
 
 # ---------------------------------------------------------------------------
-# Generate & download PDF
+# PDF download
 # ---------------------------------------------------------------------------
 
 @app.post("/api/generate-pdf/{run_id}")
@@ -244,7 +338,7 @@ async def generate_pdf_endpoint(
     if run.get("user_id") and run.get("user_id") != user_id:
         raise HTTPException(status_code=403, detail="Access denied")
 
-    outputs      = run.get("agent_outputs", {})
+    outputs = run.get("agent_outputs", {})
     selected_idea = run.get("selected_idea", {})
 
     if not outputs:
@@ -271,9 +365,7 @@ async def generate_pdf_endpoint(
 # ---------------------------------------------------------------------------
 
 @app.get("/api/runs")
-async def list_runs(
-    user_id: str = Depends(get_current_user_id),
-):
+async def list_runs(user_id: str = Depends(get_current_user_id)):
     runs = await get_runs(limit=20, user_id=user_id)
     return {"runs": runs}
 
@@ -286,7 +378,6 @@ async def get_run(
     run = await get_run_by_id(run_id)
     if not run:
         raise HTTPException(status_code=404, detail="Run not found")
-    # Ownership check — only enforce if run has a user_id set
     if run.get("user_id") and run.get("user_id") != user_id:
         raise HTTPException(status_code=403, detail="Access denied")
     return run
