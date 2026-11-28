@@ -10,6 +10,7 @@ log = structlog.get_logger()
 
 _enabled = False
 _langfuse = None
+_active_traces: dict = {}  # run_id -> trace object
 
 
 @lru_cache(maxsize=1)
@@ -39,16 +40,22 @@ def create_trace(run_id: str, domain: str, idea_name: str, user_id: str = ""):
     if not client:
         return None
     try:
-        return client.trace(
+        trace = client.trace(
             id=run_id,
             name="pipeline_run",
             metadata={"domain": domain, "idea": idea_name},
             user_id=user_id or "anonymous",
             tags=["pipeline"],
         )
+        _active_traces[run_id] = trace
+        return trace
     except Exception as e:
         log.warning("langfuse.trace_failed", error=str(e))
         return None
+
+
+def get_trace(run_id: str):
+    return _active_traces.get(run_id)
 
 
 def create_generation(
