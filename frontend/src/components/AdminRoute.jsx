@@ -25,7 +25,7 @@ export default function AdminRoute({ children }) {
         <p style={{ margin: 0, maxWidth: 320 }}>
           This page is restricted to administrators. If you think this is a mistake, contact the team.
         </p>
-        <Link to="/" style={{ color: "#2563eb", textDecoration: "none", marginTop: "0.5rem" }}>
+        <Link to="/" style={{ color: "#16a34a", textDecoration: "none", marginTop: "0.5rem" }}>
           ← Back to Home
         </Link>
       </div>

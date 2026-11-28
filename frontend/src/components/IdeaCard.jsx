@@ -1,12 +1,12 @@
 import styles from "./IdeaCard.module.css";
 
 const CATEGORY_COLORS = {
-  "B2B SaaS":        { bg: "rgba(37,99,235,0.1)",  color: "#3b82f6", border: "rgba(37,99,235,0.2)" },
-  "B2C App":         { bg: "rgba(8,145,178,0.1)",   color: "#0ea5e9", border: "rgba(8,145,178,0.2)" },
+  "B2B SaaS":        { bg: "rgba(22,163,74,0.1)",   color: "#16a34a", border: "rgba(22,163,74,0.2)"   },
+  "B2C App":         { bg: "rgba(8,145,178,0.1)",   color: "#0ea5e9", border: "rgba(8,145,178,0.2)"  },
   "Marketplace":     { bg: "rgba(245,158,11,0.1)",  color: "#f59e0b", border: "rgba(245,158,11,0.2)" },
-  "API/Dev Tools":   { bg: "rgba(34,197,94,0.1)",   color: "#22c55e", border: "rgba(34,197,94,0.2)" },
+  "API/Dev Tools":   { bg: "rgba(132,204,22,0.1)",  color: "#84cc16", border: "rgba(132,204,22,0.2)" },
   "Consumer":        { bg: "rgba(249,115,22,0.1)",  color: "#f97316", border: "rgba(249,115,22,0.2)" },
-  "Enterprise":      { bg: "rgba(107,114,128,0.1)", color: "#9ca3af", border: "rgba(107,114,128,0.2)" },
+  "Enterprise":      { bg: "rgba(107,114,128,0.1)", color: "#9ca3af", border: "rgba(107,114,128,0.2)"},
 };
 
 export default function IdeaCard({ idea, selected, onSelect }) {
