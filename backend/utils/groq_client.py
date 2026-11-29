@@ -6,13 +6,14 @@ from config import get_settings
 
 _client: Optional[Groq] = None
 MODEL = "openai/gpt-oss-20b"
+FALLBACK_MODEL = "llama-3.3-70b-versatile"
 
 
 def get_groq_client() -> Groq:
     global _client
     if _client is None:
         settings = get_settings()
-        _client = Groq(api_key=settings.groq_api_key, timeout=30.0)
+        _client = Groq(api_key=settings.groq_api_key, timeout=60.0)
     return _client
 
 
@@ -27,9 +28,9 @@ async def chat_completion(
     from utils.langfuse_client import agent_generation
     client = get_groq_client()
 
-    def _call():
+    def _call(model: str):
         response = client.chat.completions.create(
-            model=MODEL,
+            model=model,
             messages=[
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_prompt},
@@ -37,15 +38,21 @@ async def chat_completion(
             temperature=temperature,
             max_tokens=max_tokens,
         )
-        return response.choices[0].message.content, response.usage
+        content = response.choices[0].message.content or ""
+        if not content.strip():
+            raise RuntimeError(f"Groq returned empty response (model={model}, finish_reason={response.choices[0].finish_reason})")
+        return content, response.usage
+
+    import structlog
+    log = structlog.get_logger()
 
     with agent_generation(agent_name, MODEL, system_prompt, user_prompt) as gen:
+        current_model = MODEL
         for attempt in range(retries):
             try:
                 loop = asyncio.get_running_loop()
                 t0 = time.monotonic()
-                result, usage = await loop.run_in_executor(None, _call)
-                latency = time.monotonic() - t0
+                result, usage = await loop.run_in_executor(None, lambda: _call(current_model))
                 if gen:
                     gen.update(
                         output=result[:4000],
@@ -58,15 +65,32 @@ async def chat_completion(
                 return result
             except Exception as e:
                 err = str(e).lower()
-                if "rate_limit" in err or "429" in err:
-                    wait = 5 * (attempt + 1)
+                log.warning("groq.attempt_failed", agent=agent_name, attempt=attempt, error=str(e)[:200])
+
+                # Detect rate limit — parse Retry-After if the SDK exposes it
+                is_rate_limit = "rate_limit" in err or "429" in err or "rate limit" in err
+                if is_rate_limit:
+                    retry_after = None
+                    try:
+                        # Groq SDK raises RateLimitError with a response attribute
+                        resp_headers = getattr(getattr(e, "response", None), "headers", {})
+                        retry_after = float(resp_headers.get("retry-after", 0) or 0)
+                    except Exception:
+                        pass
+                    wait = retry_after if retry_after and retry_after > 0 else min(30 * (2 ** attempt), 120)
+                    log.warning("groq.rate_limit", agent=agent_name, wait_s=wait, attempt=attempt)
                     await asyncio.sleep(wait)
                 elif "timeout" in err or "timed out" in err:
                     if gen:
                         gen.update(output=f"TIMEOUT: {e}", level="ERROR")
                     raise RuntimeError(f"Groq API timed out after 30s (attempt {attempt + 1})")
+                elif ("500" in err or "503" in err or "service unavailable" in err or "internal server" in err) and current_model != FALLBACK_MODEL:
+                    log.warning("groq.fallback", agent=agent_name, from_model=current_model, to_model=FALLBACK_MODEL, error=str(e))
+                    current_model = FALLBACK_MODEL
+                    # retry immediately with fallback model, don't count as an attempt
+                    continue
                 elif attempt < retries - 1:
-                    await asyncio.sleep(1)
+                    await asyncio.sleep(2 ** attempt)  # 1s, 2s exponential
                 else:
                     if gen:
                         gen.update(output=f"ERROR: {e}", level="ERROR")

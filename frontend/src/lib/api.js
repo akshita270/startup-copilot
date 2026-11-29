@@ -107,10 +107,33 @@ export const api = {
     return res.json();
   },
 
-  async getMetrics() {
+  async getMetrics(recentRuns = 0) {
     const headers = await authHeaders();
-    const res = await fetch(`${BASE_URL}/api/metrics`, { headers });
+    const url = recentRuns > 0
+      ? `${BASE_URL}/api/metrics?recent_runs=${recentRuns}`
+      : `${BASE_URL}/api/metrics`;
+    const res = await fetch(url, { headers });
     if (!res.ok) throw new Error("Failed to fetch metrics");
+    return res.json();
+  },
+
+  async setRunVisibility(runId, isPublic) {
+    const headers = await authHeaders();
+    const res = await fetch(`${BASE_URL}/api/runs/${runId}/visibility`, {
+      method: "PATCH",
+      headers,
+      body: JSON.stringify({ is_public: isPublic }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ detail: "Failed to update visibility" }));
+      throw new Error(err.detail || "Failed to update visibility");
+    }
+    return res.json(); // { run_id, is_public, share_url }
+  },
+
+  async getPublicRun(runId) {
+    const res = await fetch(`${BASE_URL}/api/public/runs/${runId}`);
+    if (!res.ok) throw new Error("Run not found or not public");
     return res.json();
   },
 };

@@ -2,6 +2,7 @@
 Agent 7 — Pitch Deck Generator
 Produces a slide-by-slide outline for an investor pitch deck.
 """
+import asyncio
 from utils.json_parser import extract_and_parse_json
 from utils.groq_client import chat_completion
 from agents.schemas import PitchDeckOutput
@@ -147,14 +148,22 @@ async def run_pitch_agent(context: dict) -> dict:
         ask=one_pager.get("ask", "Seed funding"),
     )
 
-    response = await chat_completion(
-        system_prompt=SYSTEM_PROMPT,
-        user_prompt=prompt,
-        temperature=0.5,
-        max_tokens=4096,
-        agent_name="pitch_deck",
-    )
+    last_error = None
+    for attempt in range(2):
+        try:
+            response = await chat_completion(
+                system_prompt=SYSTEM_PROMPT,
+                user_prompt=prompt,
+                temperature=0.5,
+                max_tokens=8192,
+                agent_name="pitch_deck",
+            )
+            result = extract_and_parse_json(response)
+            validated = PitchDeckOutput(**result)
+            return validated.model_dump()
+        except Exception as e:
+            last_error = e
+            if attempt == 0:
+                await asyncio.sleep(1)
 
-    result = extract_and_parse_json(response)
-    validated = PitchDeckOutput(**result)
-    return validated.model_dump()
+    raise last_error

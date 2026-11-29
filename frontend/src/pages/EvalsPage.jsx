@@ -63,6 +63,12 @@ function DailyChart({ data }) {
   );
 }
 
+const VIEWS = [
+  { label: "All time", value: 0 },
+  { label: "Last 10 runs", value: 10 },
+  { label: "Last 5 runs", value: 5 },
+];
+
 export default function EvalsPage() {
   const [metrics, setMetrics] = useState([]);
   const [total, setTotal] = useState(0);
@@ -71,12 +77,13 @@ export default function EvalsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [lastRefresh, setLastRefresh] = useState(null);
+  const [view, setView] = useState(0); // 0 = all time
 
-  async function load() {
+  async function load(recentRuns = view) {
     setLoading(true);
     setError(null);
     try {
-      const data = await api.getMetrics();
+      const data = await api.getMetrics(recentRuns);
       setMetrics(data.metrics || []);
       setTotal(data.total_rows || 0);
       setPipelineRuns(data.pipeline_runs || 0);
@@ -89,7 +96,7 @@ export default function EvalsPage() {
     }
   }
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => { load(view); }, [view]);
 
   const maxLatency = Math.max(...metrics.map(m => m.avg_latency_ms), 1);
   const overallSuccess = metrics.length
@@ -107,9 +114,33 @@ export default function EvalsPage() {
             {total} agent runs · {pipelineRuns} pipeline runs · Last updated {lastRefresh || "—"}
           </p>
         </div>
-        <button className={styles.refreshBtn} onClick={load} disabled={loading}>
-          {loading ? "Loading…" : "↻ Refresh"}
-        </button>
+        <div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
+          <div style={{ display: "flex", background: "#e8e4f0", borderRadius: "8px", padding: "3px", gap: "2px" }}>
+            {VIEWS.map(v => (
+              <button
+                key={v.value}
+                onClick={() => setView(v.value)}
+                style={{
+                  padding: "0.35rem 0.9rem",
+                  borderRadius: "6px",
+                  border: "none",
+                  cursor: "pointer",
+                  fontSize: "0.8rem",
+                  fontWeight: view === v.value ? 600 : 400,
+                  background: view === v.value ? "#6366f1" : "transparent",
+                  color: view === v.value ? "#fff" : "#4b5563",
+                  transition: "all 0.15s",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {v.label}
+              </button>
+            ))}
+          </div>
+          <button className={styles.refreshBtn} onClick={() => load(view)} disabled={loading}>
+            {loading ? "Loading…" : "↻ Refresh"}
+          </button>
+        </div>
       </div>
 
       {/* Summary cards */}
@@ -197,12 +228,6 @@ export default function EvalsPage() {
         )}
       </div>
 
-      <div className={styles.footer}>
-        LLM quality traces available in{" "}
-        <a href="https://cloud.langfuse.com" target="_blank" rel="noreferrer" className={styles.link}>
-          Langfuse Cloud →
-        </a>
-      </div>
     </div>
   );
 }

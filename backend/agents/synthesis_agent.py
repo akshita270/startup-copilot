@@ -2,6 +2,7 @@
 Agent 6 — Synthesis Agent
 Combines all prior outputs into a clean executive summary / startup brief.
 """
+import asyncio
 from utils.json_parser import extract_and_parse_json
 from utils.groq_client import chat_completion
 from agents.schemas import SynthesisOutput
@@ -100,14 +101,22 @@ async def run_synthesis_agent(context: dict) -> dict:
         team_size=team_size,
     )
 
-    response = await chat_completion(
-        system_prompt=SYSTEM_PROMPT,
-        user_prompt=prompt,
-        temperature=0.5,
-        max_tokens=4096,
-        agent_name="synthesis",
-    )
+    last_error = None
+    for attempt in range(2):
+        try:
+            response = await chat_completion(
+                system_prompt=SYSTEM_PROMPT,
+                user_prompt=prompt,
+                temperature=0.5,
+                max_tokens=8192,
+                agent_name="synthesis",
+            )
+            result = extract_and_parse_json(response)
+            validated = SynthesisOutput(**result)
+            return validated.model_dump()
+        except Exception as e:
+            last_error = e
+            if attempt == 0:
+                await asyncio.sleep(1)
 
-    result = extract_and_parse_json(response)
-    validated = SynthesisOutput(**result)
-    return validated.model_dump()
+    raise last_error

@@ -28,7 +28,6 @@ export default function ResultsPage() {
   const [regenerating, setRegenerating]     = useState(null);
   const [downloading, setDownloading]       = useState(false);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
-
   const handleRegenerate = async (agentKey) => {
     setRegenerating(agentKey);
     try {

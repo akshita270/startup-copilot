@@ -2,6 +2,7 @@
 Agent 4 — Revenue Model
 Uses Calculator tool to validate unit economics after LLM generation + Pydantic validation.
 """
+import asyncio
 from utils.json_parser import extract_and_parse_json
 from utils.groq_client import chat_completion
 from agents.tools import calculate_unit_economics
@@ -85,7 +86,7 @@ async def run_revenue_agent(context: dict) -> dict:
                 system_prompt=SYSTEM_PROMPT,
                 user_prompt=prompt,
                 temperature=0.5,
-                max_tokens=4096,
+                max_tokens=8192,
                 agent_name="revenue_model",
             )
             result = extract_and_parse_json(response)
@@ -103,7 +104,6 @@ async def run_revenue_agent(context: dict) -> dict:
         except Exception as e:
             last_error = e
             if attempt == 0:
-                import asyncio
                 await asyncio.sleep(1)
 
     raise last_error

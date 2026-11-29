@@ -38,8 +38,13 @@ def _get_user_key(request: Request) -> str:
 import os
 
 from config import get_settings
-from database import save_run, get_runs, get_run_by_id, update_run, get_agent_metrics, get_pipeline_run_count, get_daily_request_counts
+from database import (
+    save_run, get_runs, get_run_by_id, update_run,
+    get_agent_metrics, get_pipeline_run_count, get_daily_request_counts,
+    get_public_run, set_run_public,
+)
 from auth import get_current_user_id, verify_token
+from utils.input_guard import sanitize_domain, sanitize_text
 from agents.idea_agent import run_idea_agent
 from agents.market_agent import run_market_agent
 from agents.competitor_agent import run_competitor_agent
@@ -95,15 +100,18 @@ app = FastAPI(title="StartupAI API", version="2.0.0", lifespan=lifespan)
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=[
+_cors_origins = [settings.frontend_url]
+if settings.debug:
+    _cors_origins += [
         "http://localhost:5173",
         "http://localhost:5174",
         "http://127.0.0.1:5173",
         "http://127.0.0.1:5174",
-        settings.frontend_url,
-    ],
+    ]
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=_cors_origins,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"],
     allow_headers=["*"],
@@ -150,6 +158,11 @@ class RegenerateRequest(BaseModel):
 # Health check
 # ---------------------------------------------------------------------------
 
+@app.get("/")
+async def root():
+    return {"name": "StartupAI API", "version": "2.0.0", "docs": "/docs", "health": "/health"}
+
+
 @app.get("/health")
 async def health():
     redis_ok = False
@@ -177,15 +190,19 @@ async def generate_ideas(
     req: IdeaRequest,
     user_id: str = Depends(get_current_user_id),
 ):
-    if not req.domain.strip():
+    if not req.clean_domain:
         raise HTTPException(status_code=400, detail="Domain cannot be empty")
     try:
-        ideas = await run_idea_agent(req.domain.strip())
-        log.info("ideas.generated", user_id=user_id, domain=req.domain)
+        domain = sanitize_domain(req.clean_domain)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid input")
+    try:
+        ideas = await run_idea_agent(domain)
+        log.info("ideas.generated", user_id=user_id, domain=domain)
         return {"ideas": ideas}
     except Exception as e:
         log.error("ideas.error", user_id=user_id, error=str(e))
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail="Failed to generate ideas. Please try again.")
 
 
 # ---------------------------------------------------------------------------
@@ -204,6 +221,28 @@ async def run_pipeline(
         raise HTTPException(status_code=400, detail="Domain cannot be empty")
     if not req.selected_idea:
         raise HTTPException(status_code=400, detail="No idea selected")
+    try:
+        req.domain = sanitize_domain(req.domain.strip())
+        # Sanitize idea fields that flow into agent prompts
+        for field in ("name", "tagline", "problem", "target_user", "uvp"):
+            if field in req.selected_idea:
+                req.selected_idea[field] = sanitize_text(str(req.selected_idea[field]))
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid input")
+
+    # Per-user daily quota check
+    if settings.daily_run_limit > 0:
+        redis = get_redis()
+        from datetime import date
+        quota_key = f"pipeline:daily:{user_id}:{date.today().isoformat()}"
+        daily_count = await redis.incr(quota_key)
+        if daily_count == 1:
+            await redis.expire(quota_key, 86400)  # TTL = 24 h
+        if daily_count > settings.daily_run_limit:
+            raise HTTPException(
+                status_code=429,
+                detail=f"Daily limit of {settings.daily_run_limit} runs reached. Try again tomorrow.",
+            )
 
     run_id = req.run_id or str(uuid.uuid4())
     redis = get_redis()
@@ -215,13 +254,9 @@ async def run_pipeline(
         "user_id": user_id,
     }
 
-    # Enqueue job to Redis list (durable, survives SSE disconnect)
-    await redis.lpush("pipeline:queue", json.dumps(job))
-
-    # FastAPI BackgroundTask picks it up and runs LangGraph
     background_tasks.add_task(run_pipeline_job, job, redis)
 
-    log.info("pipeline.enqueued", run_id=run_id, user_id=user_id)
+    log.info("pipeline.started", run_id=run_id, user_id=user_id)
     return {"run_id": run_id, "status": "queued"}
 
 
@@ -234,6 +269,14 @@ async def stream_pipeline(
     run_id: str,
     user_id: str = Depends(get_current_user_id),
 ):
+    # Ownership check: verify this run belongs to the requesting user.
+    # We check the event store key — if the run is in progress it may not be
+    # in the DB yet, so we also accept when the DB row is owned by this user
+    # or has no user_id (legacy runs created before auth was added).
+    run = await get_run_by_id(run_id)
+    if run and run.get("user_id") and run["user_id"] != user_id:
+        raise HTTPException(status_code=403, detail="Access denied")
+
     redis = get_redis()
 
     async def event_generator() -> AsyncGenerator[str, None]:
@@ -312,7 +355,7 @@ async def regenerate_agent(
         return {"agent": req.agent_name, "output": output}
     except Exception as e:
         log.error("agent.regenerate_error", agent=req.agent_name, error=str(e))
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail="Regeneration failed. Please try again.")
 
 
 # ---------------------------------------------------------------------------
@@ -348,7 +391,8 @@ async def generate_pptx(
             media_type="application/vnd.openxmlformats-officedocument.presentationml.presentation",
         )
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        log.error("pptx.error", run_id=run_id, error=str(e))
+        raise HTTPException(status_code=500, detail="Failed to generate presentation. Please try again.")
 
 
 # ---------------------------------------------------------------------------
@@ -385,7 +429,8 @@ async def generate_pdf_endpoint(
             media_type="application/pdf",
         )
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        log.error("pdf.error", run_id=run_id, error=str(e))
+        raise HTTPException(status_code=500, detail="Failed to generate PDF. Please try again.")
 
 
 # ---------------------------------------------------------------------------
@@ -402,9 +447,28 @@ def _require_admin(payload: dict = Depends(verify_token)) -> str:
 
 
 @app.get("/api/metrics")
-async def agent_metrics(user_id: str = Depends(_require_admin)):
+async def agent_metrics(
+    user_id: str = Depends(_require_admin),
+    recent_runs: int = 0,  # 0 = all time; N = last N pipeline runs
+):
     """Aggregated agent eval metrics for the dashboard."""
     rows = await get_agent_metrics()
+
+    # Filter to last N pipeline runs if requested
+    if recent_runs > 0:
+        # Collect unique run_ids in reverse-chronological order
+        seen_runs: list = []
+        seen_set: set = set()
+        for row in rows:  # already ordered desc by created_at
+            rid = row.get("run_id")
+            if rid and rid not in seen_set:
+                seen_runs.append(rid)
+                seen_set.add(rid)
+            if len(seen_runs) >= recent_runs:
+                break
+        allowed = set(seen_runs)
+        rows = [r for r in rows if r.get("run_id") in allowed]
+
     # Aggregate per agent
     from collections import defaultdict
     agg = defaultdict(lambda: {"total": 0, "success": 0, "latency_sum": 0, "errors": []})
@@ -463,3 +527,39 @@ async def get_run(
     if run.get("user_id") and run.get("user_id") != user_id:
         raise HTTPException(status_code=403, detail="Access denied")
     return run
+
+
+# ---------------------------------------------------------------------------
+# Public share endpoints (no auth required)
+# ---------------------------------------------------------------------------
+
+@app.get("/api/public/runs/{run_id}")
+async def get_public_run_endpoint(run_id: str):
+    """Return a run if the owner has made it public."""
+    run = await get_public_run(run_id)
+    if not run:
+        raise HTTPException(status_code=404, detail="Run not found or not public")
+    # Strip internal fields before returning
+    run.pop("user_id", None)
+    return run
+
+
+# ---------------------------------------------------------------------------
+# Visibility toggle (auth required — owner only)
+# ---------------------------------------------------------------------------
+
+class VisibilityRequest(BaseModel):
+    is_public: bool
+
+
+@app.patch("/api/runs/{run_id}/visibility")
+async def toggle_visibility(
+    run_id: str,
+    body: VisibilityRequest,
+    user_id: str = Depends(get_current_user_id),
+):
+    updated = await set_run_public(run_id, user_id, body.is_public)
+    if not updated:
+        raise HTTPException(status_code=404, detail="Run not found or access denied")
+    share_url = f"{settings.frontend_url}/share/{run_id}" if body.is_public else None
+    return {"run_id": run_id, "is_public": body.is_public, "share_url": share_url}

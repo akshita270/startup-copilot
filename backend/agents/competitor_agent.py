@@ -2,6 +2,7 @@
 Agent 3 — Competitor Analysis
 Uses Tavily search to find real competitors, then LLM + Pydantic validation.
 """
+import asyncio
 from utils.json_parser import extract_and_parse_json
 from utils.groq_client import chat_completion
 from agents.tools import tavily_search, format_search_results
@@ -73,16 +74,23 @@ async def run_competitor_agent(context: dict) -> dict:
         web_context=web_context,
     )
 
-    response = await chat_completion(
-        system_prompt=SYSTEM_PROMPT,
-        user_prompt=prompt,
-        temperature=0.5,
-        max_tokens=4096,
-        agent_name="competitor",
-    )
+    last_error = None
+    for attempt in range(2):
+        try:
+            response = await chat_completion(
+                system_prompt=SYSTEM_PROMPT,
+                user_prompt=prompt,
+                temperature=0.5,
+                max_tokens=8192,
+                agent_name="competitor",
+            )
+            result = extract_and_parse_json(response)
+            result["web_sources"] = sources
+            validated = CompetitorOutput(**result)
+            return validated.model_dump()
+        except Exception as e:
+            last_error = e
+            if attempt == 0:
+                await asyncio.sleep(1)
 
-    result = extract_and_parse_json(response)
-    result["web_sources"] = sources
-
-    validated = CompetitorOutput(**result)
-    return validated.model_dump()
+    raise last_error

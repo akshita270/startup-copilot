@@ -89,7 +89,7 @@ async def run_market_agent(context: dict) -> dict:
                 system_prompt=SYSTEM_PROMPT,
                 user_prompt=prompt,
                 temperature=0.5,
-                max_tokens=4096,
+                max_tokens=8192,
                 agent_name="market_research",
             )
             result = extract_and_parse_json(response)
@@ -99,7 +99,6 @@ async def run_market_agent(context: dict) -> dict:
         except Exception as e:
             last_error = e
             if attempt == 0:
-                import asyncio
                 await asyncio.sleep(1)
 
     raise last_error
