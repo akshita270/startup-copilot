@@ -39,7 +39,7 @@
 
 .summaryRow {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 1rem;
   margin-bottom: 2rem;
 }
@@ -161,7 +161,7 @@
 
 .tableHeader {
   display: grid;
-  grid-template-columns: 1.75fr 0.6fr 1fr 1fr 1fr 0.9fr;
+  grid-template-columns: 1.75fr 0.5fr 1fr 1fr 1fr 0.7fr 0.7fr 0.55fr 0.75fr;
   padding: 0.75rem 1.25rem;
   background: #1a1a2e;
   font-size: 0.75rem;
@@ -174,7 +174,7 @@
 
 .tableRow {
   display: grid;
-  grid-template-columns: 1.75fr 0.6fr 1fr 1fr 1fr 0.9fr;
+  grid-template-columns: 1.75fr 0.5fr 1fr 1fr 1fr 0.7fr 0.7fr 0.55fr 0.75fr;
   padding: 1rem 1.25rem;
   border-bottom: 1px solid #1e1e2e;
   align-items: center;

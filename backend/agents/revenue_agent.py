@@ -80,15 +80,19 @@ async def run_revenue_agent(context: dict) -> dict:
     )
 
     last_error = None
+    total_tokens = {"prompt_tokens": 0, "completion_tokens": 0, "cost_usd": 0.0}
     for attempt in range(2):
         try:
-            response = await chat_completion(
+            response, usage = await chat_completion(
                 system_prompt=SYSTEM_PROMPT,
                 user_prompt=prompt,
                 temperature=0.5,
                 max_tokens=8192,
                 agent_name="revenue_model",
             )
+            total_tokens["prompt_tokens"] += usage["prompt_tokens"]
+            total_tokens["completion_tokens"] += usage["completion_tokens"]
+            total_tokens["cost_usd"] += usage["cost_usd"]
             result = extract_and_parse_json(response)
 
             # Calculator tool — recompute unit economics from LLM-generated estimates
@@ -100,7 +104,9 @@ async def run_revenue_agent(context: dict) -> dict:
                 result["unit_economics"]["calculated"] = calculated
 
             validated = RevenueModelOutput(**result)
-            return validated.model_dump()
+            out = validated.model_dump()
+            out["_meta"] = {**total_tokens, "retries": attempt}
+            return out
         except Exception as e:
             last_error = e
             if attempt == 0:

@@ -104,6 +104,9 @@ export default function EvalsPage() {
     : 0;
   const overallFailure = 100 - overallSuccess;
   const totalErrors = metrics.reduce((s, m) => s + m.error_count, 0);
+  const totalTokens = metrics.reduce((s, m) => s + (m.total_tokens || 0), 0);
+  const totalCost = metrics.reduce((s, m) => s + (m.total_cost_usd || 0), 0);
+  const totalRetries = metrics.reduce((s, m) => s + (m.total_retries || 0), 0);
 
   return (
     <div className={styles.page}>
@@ -172,8 +175,22 @@ export default function EvalsPage() {
           <div className={styles.cardValue}>{total}</div>
         </div>
         <div className={styles.card}>
-          <div className={styles.cardLabel}>Langfuse Tracing</div>
-          <div className={styles.cardValue} style={{ color: "#10b981", fontSize: "0.95rem" }}>Active</div>
+          <div className={styles.cardLabel}>Total Tokens Used</div>
+          <div className={styles.cardValue} style={{ fontSize: "1.1rem" }}>
+            {totalTokens >= 1000 ? `${(totalTokens / 1000).toFixed(1)}k` : totalTokens}
+          </div>
+        </div>
+        <div className={styles.card}>
+          <div className={styles.cardLabel}>Total Cost</div>
+          <div className={styles.cardValue} style={{ fontSize: "1.1rem", color: "#a78bfa" }}>
+            ${totalCost.toFixed(4)}
+          </div>
+        </div>
+        <div className={styles.card}>
+          <div className={styles.cardLabel}>Total Retries</div>
+          <div className={styles.cardValue} style={{ color: totalRetries === 0 ? "#10b981" : "#f59e0b" }}>
+            {totalRetries}
+          </div>
         </div>
       </div>
 
@@ -200,6 +217,9 @@ export default function EvalsPage() {
               <span>Success Rate</span>
               <span>Failure Rate</span>
               <span>Avg Latency</span>
+              <span>Tokens</span>
+              <span>Cost</span>
+              <span>Retries</span>
               <span>Errors</span>
             </div>
             {metrics.map(m => (
@@ -216,6 +236,15 @@ export default function EvalsPage() {
                 </span>
                 <span className={styles.cell}>
                   <LatencyBar ms={m.avg_latency_ms} max={maxLatency} />
+                </span>
+                <span className={styles.cell} style={{ fontSize: "0.78rem", color: "#a78bfa" }}>
+                  {m.total_tokens >= 1000 ? `${(m.total_tokens / 1000).toFixed(1)}k` : (m.total_tokens || 0)}
+                </span>
+                <span className={styles.cell} style={{ fontSize: "0.78rem", color: "#a78bfa" }}>
+                  ${(m.total_cost_usd || 0).toFixed(4)}
+                </span>
+                <span className={styles.cell} style={{ color: (m.total_retries || 0) > 0 ? "#f59e0b" : "#6b7280" }}>
+                  {m.total_retries || 0}
                 </span>
                 <span className={styles.cell}>
                   {m.error_count > 0

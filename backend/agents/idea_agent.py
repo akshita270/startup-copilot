@@ -36,7 +36,7 @@ Domain: {domain}"""
 
 
 async def run_idea_agent(domain: str) -> list[dict]:
-    response = await chat_completion(
+    response, _usage = await chat_completion(
         system_prompt=SYSTEM_PROMPT,
         user_prompt=USER_TEMPLATE.format(domain=domain),
         temperature=0.85,

@@ -84,6 +84,9 @@ async def run_pipeline_job(job: dict, redis) -> None:
                             agent_errors = [e for e in errors_list if e.startswith(node_name)]
                             error_msg = (agent_errors[-1] if agent_errors else errors_list[-1])[:500]
 
+                        # Extract and strip token/retry metadata before publishing
+                        meta = agent_data.pop("_meta", {}) if isinstance(agent_data, dict) else {}
+
                         await publish("agent_done", {
                             "agent": node_name,
                             "label": label,
@@ -98,6 +101,10 @@ async def run_pipeline_job(job: dict, redis) -> None:
                             success=success,
                             latency_ms=latency_ms,
                             error=error_msg,
+                            prompt_tokens=meta.get("prompt_tokens", 0),
+                            completion_tokens=meta.get("completion_tokens", 0),
+                            cost_usd=meta.get("cost_usd", 0.0),
+                            retries=meta.get("retries", 0),
                         ))
                         if lf_span:
                             try:

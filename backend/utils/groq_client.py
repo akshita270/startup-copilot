@@ -8,6 +8,16 @@ _client: Optional[Groq] = None
 MODEL = "openai/gpt-oss-20b"
 FALLBACK_MODEL = "llama-3.3-70b-versatile"
 
+# Cost per million tokens: (input, output)
+_MODEL_COSTS: dict[str, tuple[float, float]] = {
+    "llama-3.3-70b-versatile": (0.59, 0.79),
+    "openai/gpt-oss-20b": (0.60, 0.80),
+}
+
+def calc_cost(prompt_tokens: int, completion_tokens: int, model: str) -> float:
+    inp, out = _MODEL_COSTS.get(model, (0.60, 0.80))
+    return (prompt_tokens * inp + completion_tokens * out) / 1_000_000
+
 
 def get_groq_client() -> Groq:
     global _client
@@ -24,7 +34,7 @@ async def chat_completion(
     max_tokens: int = 4096,
     retries: int = 3,
     agent_name: str = "unknown",
-) -> str:
+) -> tuple[str, dict]:
     from utils.langfuse_client import agent_generation
     client = get_groq_client()
 
@@ -62,7 +72,14 @@ async def chat_completion(
                             "total": usage.total_tokens,
                         },
                     )
-                return result
+                usage_dict = {
+                    "prompt_tokens": usage.prompt_tokens,
+                    "completion_tokens": usage.completion_tokens,
+                    "total_tokens": usage.total_tokens,
+                    "model": current_model,
+                    "cost_usd": calc_cost(usage.prompt_tokens, usage.completion_tokens, current_model),
+                }
+                return result, usage_dict
             except Exception as e:
                 err = str(e).lower()
                 log.warning("groq.attempt_failed", agent=agent_name, attempt=attempt, error=str(e)[:200])
@@ -96,4 +113,4 @@ async def chat_completion(
                         gen.update(output=f"ERROR: {e}", level="ERROR")
                     raise RuntimeError(f"Groq API error after {retries} attempts: {e}")
 
-    raise RuntimeError("Groq API: max retries exceeded")
+    raise RuntimeError("Groq API: max retries exceeded")  # pragma: no cover

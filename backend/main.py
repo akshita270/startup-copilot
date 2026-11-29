@@ -471,13 +471,20 @@ async def agent_metrics(
 
     # Aggregate per agent
     from collections import defaultdict
-    agg = defaultdict(lambda: {"total": 0, "success": 0, "latency_sum": 0, "errors": []})
+    agg = defaultdict(lambda: {
+        "total": 0, "success": 0, "latency_sum": 0, "errors": [],
+        "prompt_tokens": 0, "completion_tokens": 0, "cost_usd": 0.0, "retries": 0,
+    })
     for row in rows:
         name = row["agent_name"]
         agg[name]["total"] += 1
         if row["success"]:
             agg[name]["success"] += 1
         agg[name]["latency_sum"] += row.get("latency_ms", 0)
+        agg[name]["prompt_tokens"] += row.get("prompt_tokens") or 0
+        agg[name]["completion_tokens"] += row.get("completion_tokens") or 0
+        agg[name]["cost_usd"] += float(row.get("cost_usd") or 0)
+        agg[name]["retries"] += row.get("retries") or 0
         if row.get("error"):
             agg[name]["errors"].append(row["error"])
 
@@ -491,6 +498,11 @@ async def agent_metrics(
             "avg_latency_ms": round(data["latency_sum"] / total) if total else 0,
             "error_count": total - data["success"],
             "recent_errors": data["errors"][-3:],
+            "total_prompt_tokens": data["prompt_tokens"],
+            "total_completion_tokens": data["completion_tokens"],
+            "total_tokens": data["prompt_tokens"] + data["completion_tokens"],
+            "total_cost_usd": round(data["cost_usd"], 4),
+            "total_retries": data["retries"],
         })
 
     # Sort by known agent order
