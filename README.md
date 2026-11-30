@@ -1,30 +1,81 @@
 # StartupAI — AI-Powered Startup Co-Pilot
 
-Generate a complete startup blueprint in minutes using a 6-agent AI pipeline. Market research, competitor analysis, revenue model, MVP plan, synthesis, and an investor pitch deck — fully automated.
+Generate a complete startup blueprint in under 60 seconds using a 6-agent AI pipeline. Market research, competitor analysis, revenue model, MVP plan, synthesis, and an investor pitch deck — fully automated.
 
 ---
 
 ## Live Demo
 
-**Frontend:** [Vercel deployment](https://startup-copilot.vercel.app) *(update with your URL)*  
-**Backend:** Google Cloud Run — `asia-south1`
+**Live App:** [startup-copilot-eight.vercel.app](https://startup-copilot-eight.vercel.app)  
+**Backend:** Google Cloud Run — `asia-south1` · [`/health`](https://startupai-backend-141030346502.asia-south1.run.app/health)
 
 ---
 
 ## Tech Stack
 
-| Layer         | Technology                                      |
-|---------------|-------------------------------------------------|
-| Frontend      | React 18 + Vite, deployed on Vercel             |
-| Backend       | FastAPI (Python 3.11), deployed on Google Cloud Run |
-| Auth          | Supabase Auth (Google OAuth)                    |
-| Database      | Supabase (PostgreSQL)                           |
-| AI Pipeline   | LangGraph (multi-agent orchestration)           |
-| LLM           | Groq API — `openai/gpt-oss-20b`                 |
-| Realtime      | Redis pub/sub via Upstash (SSE streaming)       |
-| Observability | Langfuse v3 (LLM tracing)                       |
-| Slides        | python-pptx                                     |
-| Rate Limiting | slowapi                                         |
+| Layer          | Technology                                                   |
+|----------------|--------------------------------------------------------------|
+| Frontend       | React 18 + Vite, deployed on Vercel                          |
+| Backend        | FastAPI (Python 3.11), deployed on Google Cloud Run          |
+| Auth           | Supabase Auth (Google OAuth)                                 |
+| Database       | Supabase (PostgreSQL)                                        |
+| AI Pipeline    | LangGraph (multi-agent orchestration)                        |
+| LLM            | Groq API — `openai/gpt-oss-20b` + `llama-3.3-70b-versatile` fallback |
+| Web Search     | Tavily API (Competitor & Market Research agents)             |
+| Realtime       | Redis pub/sub via Upstash (SSE streaming)                    |
+| Observability  | Langfuse v3 (LLM tracing) + custom Evals dashboard          |
+| PDF Export     | ReportLab                                                    |
+| Slides Export  | python-pptx                                                  |
+| Rate Limiting  | slowapi (per-user JWT-based, daily quota)                    |
+| Error Tracking | Sentry SDK                                                   |
+| Containers     | Docker (Dockerfile included)                                 |
+
+---
+
+## Pipeline Architecture
+
+```
+User submits domain
+       │
+       ▼
+  Idea Generation  ──► User selects one idea
+       │
+       ▼
+┌──────────────────────────────────────────┐
+│              LangGraph DAG               │
+│                                          │
+│  Market Research ─┐                      │
+│                   ├─► Revenue ─► MVP ─► Synthesis ─► Pitch Deck
+│  Competitor ──────┘                      │
+│                                          │
+└──────────────────────────────────────────┘
+       │
+       ▼
+  SSE stream via Redis pub/sub
+  (real-time progress to frontend)
+       │
+       ▼
+  Supabase persistence + PDF / PPTX export
+```
+
+Market Research and Competitor Analysis run **in parallel**. All subsequent agents are sequential, each consuming the accumulated shared state from upstream agents.
+
+---
+
+## The 6 Pipeline Agents
+
+| # | Agent               | Tools Used          | Output |
+|---|---------------------|---------------------|--------|
+| 1 | Market Research     | Tavily + Wikipedia  | TAM/SAM/SOM, trends, customer persona, pain points |
+| 2 | Competitor Analysis | Tavily              | 4–5 real competitors, gap analysis, positioning strategy |
+| 3 | Revenue Model       | Unit economics calc | 2–3 monetisation strategies, projections, unit economics |
+| 4 | MVP Planner         | —                   | Core features, tech stack, 12-week timeline, team roles |
+| 5 | Synthesis           | —                   | Executive summary, one-pager brief, startup score, next steps |
+| 6 | Pitch Generator     | —                   | 11-slide deck outline with key points + speaker notes |
+
+**Idea generation** (pre-pipeline) is a separate agent that produces 4 startup concepts for the user to choose from.
+
+After the pipeline, PDF and PPTX generators convert agent outputs into downloadable files.
 
 ---
 
@@ -44,24 +95,28 @@ startup-copilot/
 │   └── package.json
 │
 ├── backend/
-│   ├── agents/                One file per AI agent (6 pipeline agents)
+│   ├── agents/                One file per AI agent
+│   │   ├── idea_agent.py      Idea Generation (pre-pipeline)
 │   │   ├── market_agent.py    Market Research
 │   │   ├── competitor_agent.py Competitor Analysis
 │   │   ├── revenue_agent.py   Revenue Model
 │   │   ├── mvp_agent.py       MVP Planner
 │   │   ├── synthesis_agent.py Synthesis / Executive Summary
 │   │   ├── pitch_agent.py     Pitch Deck Generator
-│   │   └── idea_agent.py      Idea Generation (pre-pipeline)
+│   │   ├── schemas.py         Pydantic output schemas
+│   │   └── tools.py           Tavily search, Wikipedia, unit economics calculator
 │   ├── pipeline/
 │   │   ├── graph.py           LangGraph DAG definition
 │   │   ├── state.py           PipelineState TypedDict
 │   │   └── worker.py          Async pipeline runner + Redis pub/sub
 │   ├── utils/
-│   │   ├── groq_client.py     LLM client with Langfuse generation tracing
+│   │   ├── groq_client.py     LLM client — retries, rate limit backoff, model fallback, token tracking
+│   │   ├── input_guard.py     Prompt injection sanitization
 │   │   ├── langfuse_client.py Langfuse v3 tracing helpers
 │   │   └── json_parser.py     Robust JSON parser (7 fallback strategies)
 │   ├── main.py                FastAPI routes + SSE streaming
 │   ├── database.py            Supabase read/write helpers
+│   ├── pdf_generator.py       ReportLab PDF brief builder
 │   ├── pptx_generator.py      python-pptx dark-theme slide builder
 │   ├── config.py              pydantic-settings env loader
 │   └── requirements.txt
@@ -72,59 +127,12 @@ startup-copilot/
 
 ---
 
-## Pipeline Architecture
-
-```
-User submits domain
-       │
-       ▼
-  Idea Generation  ──► User selects one idea
-       │
-       ▼
-┌──────────────────────────────────┐
-│          LangGraph DAG           │
-│                                  │
-│  Market Research ─┐              │
-│                   ├─► Revenue ─► MVP ─► Synthesis ─► Pitch Deck
-│  Competitor ──────┘              │
-│                                  │
-└──────────────────────────────────┘
-       │
-       ▼
-  SSE stream via Redis pub/sub
-  (real-time progress to frontend)
-       │
-       ▼
-  Supabase persistence + PPTX export
-```
-
-Market Research and Competitor Analysis run in parallel. All subsequent agents are sequential.
-
----
-
-## The 6 Pipeline Agents
-
-| # | Agent              | Output |
-|---|--------------------|--------|
-| 1 | Market Research    | TAM/SAM/SOM, trends, customer persona, pain points |
-| 2 | Competitor Analysis | 4–5 real competitors, gap analysis, positioning strategy |
-| 3 | Revenue Model      | 2–3 monetisation strategies, projections, unit economics |
-| 4 | MVP Planner        | Core features, tech stack, 12-week timeline, team roles |
-| 5 | Synthesis          | Executive summary, one-pager brief, startup score, next steps |
-| 6 | Pitch Generator    | 11-slide deck outline with key points + speaker notes |
-
-After the pipeline, a **PPTX Generator** converts the pitch deck output into a downloadable `.pptx`.
-
-Idea generation (pre-pipeline) is a separate agent that produces 4 startup concepts with name, tagline, problem, target user, and UVP for the user to choose from.
-
----
-
 ## Quick Start
 
 ### 1. Clone
 
 ```bash
-git clone <your-repo>
+git clone https://github.com/Akshita270/startup-copilot.git
 cd startup-copilot
 ```
 
@@ -133,7 +141,9 @@ cd startup-copilot
 1. Create a project at [supabase.com](https://supabase.com)
 2. **SQL Editor** → paste and run `supabase_schema.sql`
 3. Enable **Google OAuth** under Authentication → Providers
-4. Copy your **Project URL**, **anon key**, and **service_role key** from Settings → API
+4. Set **Site URL** to your production frontend URL (e.g. `https://your-app.vercel.app`)
+5. Add `https://your-app.vercel.app/**` to **Redirect URLs**
+6. Copy your **Project URL**, **anon key**, and **service_role key** from Settings → API
 
 ### 3. Redis setup (Upstash)
 
@@ -143,8 +153,8 @@ cd startup-copilot
 ### 4. Get API keys
 
 - **Groq:** [console.groq.com](https://console.groq.com) — free tier is sufficient
-- **Langfuse:** [cloud.langfuse.com](https://cloud.langfuse.com) — free tier (optional, for tracing)
-- **Tavily:** [app.tavily.com](https://app.tavily.com) — used by Competitor Analysis for web search
+- **Tavily:** [app.tavily.com](https://app.tavily.com) — used for real web search
+- **Langfuse:** [cloud.langfuse.com](https://cloud.langfuse.com) — optional, for LLM tracing
 
 ### 5. Backend setup
 
@@ -163,6 +173,7 @@ cp .env.example .env
 GROQ_API_KEY=gsk_...
 SUPABASE_URL=https://xxxx.supabase.co
 SUPABASE_SERVICE_KEY=eyJ...
+SUPABASE_JWT_SECRET=your-jwt-secret
 REDIS_URL=rediss://...
 FRONTEND_URL=http://localhost:5173
 TAVILY_API_KEY=tvly-...
@@ -171,6 +182,18 @@ TAVILY_API_KEY=tvly-...
 LANGFUSE_PUBLIC_KEY=pk-lf-...
 LANGFUSE_SECRET_KEY=sk-lf-...
 LANGFUSE_HOST=https://cloud.langfuse.com
+
+# Optional — Sentry error tracking
+SENTRY_DSN=https://...
+
+# Admin access (comma-separated emails)
+ADMIN_EMAILS=you@example.com
+
+# Set true for local dev (enables localhost CORS origins)
+DEBUG=true
+
+# Max pipeline runs per user per day (0 = unlimited)
+DAILY_RUN_LIMIT=10
 ```
 
 ```bash
@@ -228,7 +251,7 @@ Set `--min-instances 1` to keep one warm instance and avoid cold-start race cond
 
 1. Import repo at [vercel.com](https://vercel.com)
 2. Root directory: `frontend`
-3. Framework: Vite
+3. Framework: **Vite**
 4. Add environment variables in Vercel dashboard:
    - `VITE_API_URL` → your Cloud Run URL
    - `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`
@@ -238,39 +261,73 @@ Set `--min-instances 1` to keep one warm instance and avoid cold-start race cond
 
 ## API Endpoints
 
-| Method | Endpoint                    | Description                              |
-|--------|-----------------------------|------------------------------------------|
-| POST   | `/api/generate-ideas`       | Generate 4 startup ideas for a domain    |
-| POST   | `/api/run-pipeline`         | Start full pipeline (returns run_id)     |
-| GET    | `/api/pipeline-stream/{id}` | SSE stream of pipeline progress          |
-| POST   | `/api/regenerate`           | Re-run a single agent                    |
-| GET    | `/api/generate-pptx/{id}`   | Generate & stream `.pptx` download       |
-| GET    | `/api/runs`                 | List run history for authenticated user  |
-| GET    | `/api/runs/{id}`            | Get single run with full agent outputs   |
-| GET    | `/api/evals`                | Admin: aggregate agent metrics           |
-| GET    | `/health`                   | Health check                             |
+| Method | Endpoint                    | Description                             |
+|--------|-----------------------------|-----------------------------------------|
+| POST   | `/api/generate-ideas`       | Generate 4 startup ideas for a domain  |
+| POST   | `/api/run-pipeline`         | Start full pipeline (returns run_id)   |
+| GET    | `/api/pipeline-stream/{id}` | SSE stream of pipeline progress        |
+| POST   | `/api/regenerate`           | Re-run a single agent                  |
+| POST   | `/api/generate-pptx/{id}`  | Generate & stream `.pptx` download     |
+| POST   | `/api/generate-pdf/{id}`   | Generate & stream PDF brief            |
+| GET    | `/api/runs`                 | List run history for authenticated user|
+| GET    | `/api/runs/{id}`            | Get single run with full agent outputs |
+| GET    | `/api/metrics?recent_runs=N`| Admin: aggregate agent metrics (0=all time, N=last N pipeline runs) |
+| GET    | `/health`                   | Health check                           |
+
+---
+
+## Reliability Engineering
+
+Every pipeline agent has:
+
+- **Retry loop** — 2 attempts at the agent level, 3 attempts inside the LLM client
+- **Model fallback** — auto-switches to `llama-3.3-70b-versatile` on Groq 500/503 errors or empty responses with `finish_reason=length`
+- **Rate limit backoff** — exponential `min(30 × 2ⁿ, 120)` seconds with `Retry-After` header support
+- **Empty response guard** — raises immediately if Groq returns blank content, triggering fallback
+- **max_tokens=8192** — avoids truncated JSON on large outputs
+- **Pydantic validation** — every agent output validated against a typed schema before returning
+
+Input sanitization (`input_guard.py`) strips prompt injection attempts and control characters at the API boundary before they reach any LLM.
 
 ---
 
 ## Observability
 
-Langfuse v3 is integrated for full LLM tracing:
-
-- Each pipeline run creates a **top-level span** (`pipeline_run`) visible in [cloud.langfuse.com](https://cloud.langfuse.com)
-- Each agent's LLM call is a **generation** nested under the pipeline span, with input/output/token counts
+### Langfuse (LLM-level traces)
+- Each pipeline run creates a top-level span (`pipeline_run`) in [cloud.langfuse.com](https://cloud.langfuse.com)
+- Each LLM call is a nested **generation** with input/output/token counts
 - Per-agent JSON validity **scores** are attached to the trace
+- Tracing is optional — the pipeline runs without Langfuse keys set
 
-Tracing is optional — the pipeline runs fine without Langfuse keys set.
+### Evals Dashboard (`/evals`)
+Admin-only. Tracks across every pipeline run:
+
+| Metric | Description |
+|--------|-------------|
+| Success rate | % of runs where agent returned valid output |
+| Failure rate | % of runs with errors |
+| Avg latency | Mean response time per agent |
+| Total tokens | Prompt + completion tokens consumed |
+| Cost (USD) | Estimated LLM cost per agent at Groq rates |
+| Retries | Number of retry attempts triggered |
+
+Filter by **All time / Last 10 / Last 5 / Last 1** pipeline run(s) to isolate recent performance from historical data.
 
 ---
 
-## Admin Dashboard (`/evals`)
+## Production Features
 
-Protected by `VITE_ADMIN_EMAILS`. Shows aggregate metrics per agent:
-- Success rate
-- Average latency
-- Total runs
+| Feature | Detail |
+|---------|--------|
+| Rate limiting | Per-user via JWT `sub` (not IP), 10 runs/min ideas, 5/min pipeline |
+| Daily quota | Configurable `DAILY_RUN_LIMIT` per user via Redis counter |
+| SSE reconnect | Exponential backoff (1s→2s→4s, 3 retries) + replays from Redis event store |
+| Pipeline timeout | 5-minute hard cap via `asyncio.timeout` |
+| Prompt injection guard | Regex + length sanitization on all user inputs before LLM calls |
+| Admin guard | Backend-enforced (not just frontend) via JWT email check |
+| Structured logs | structlog throughout, Sentry for exceptions |
+| Supabase client | Singleton via `@lru_cache` |
 
 ---
 
-📝 Read the full blog → https://akshitajain.hashnode.dev/how-i-built-a-7-agent-ai-pipeline-that-generates-a-startup-blueprint-in-minutes
+📝 Blog post: [How I Built a 6-Agent AI Pipeline That Generates a Startup Blueprint in Minutes](https://akshitajain.hashnode.dev/how-i-built-a-7-agent-ai-pipeline-that-generates-a-startup-blueprint-in-minutes)
