@@ -8,6 +8,12 @@ _client: Optional[Groq] = None
 MODEL = "openai/gpt-oss-20b"
 FALLBACK_MODEL = "llama-3.3-70b-versatile"
 
+
+class _EmptyResponseError(RuntimeError):
+    def __init__(self, msg: str, finish_reason: str = ""):
+        super().__init__(msg)
+        self.finish_reason = finish_reason
+
 # Cost per million tokens: (input, output)
 _MODEL_COSTS: dict[str, tuple[float, float]] = {
     "llama-3.3-70b-versatile": (0.59, 0.79),
@@ -49,8 +55,9 @@ async def chat_completion(
             max_tokens=max_tokens,
         )
         content = response.choices[0].message.content or ""
+        finish_reason = response.choices[0].finish_reason
         if not content.strip():
-            raise RuntimeError(f"Groq returned empty response (model={model}, finish_reason={response.choices[0].finish_reason})")
+            raise _EmptyResponseError(f"empty response (finish_reason={finish_reason})", finish_reason=finish_reason)
         return content, response.usage
 
     import structlog
@@ -83,6 +90,12 @@ async def chat_completion(
             except Exception as e:
                 err = str(e).lower()
                 log.warning("groq.attempt_failed", agent=agent_name, attempt=attempt, error=str(e)[:200])
+
+                # Empty response (finish_reason=length) → try fallback model immediately
+                if isinstance(e, _EmptyResponseError) and current_model != FALLBACK_MODEL:
+                    log.warning("groq.fallback", agent=agent_name, from_model=current_model, to_model=FALLBACK_MODEL, reason="empty_response")
+                    current_model = FALLBACK_MODEL
+                    continue
 
                 # Detect rate limit — parse Retry-After if the SDK exposes it
                 is_rate_limit = "rate_limit" in err or "429" in err or "rate limit" in err

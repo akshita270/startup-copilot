@@ -65,8 +65,9 @@ function DailyChart({ data }) {
 
 const VIEWS = [
   { label: "All time", value: 0 },
-  { label: "Last 10 runs", value: 10 },
-  { label: "Last 5 runs", value: 5 },
+  { label: "Last 10", value: 10 },
+  { label: "Last 5", value: 5 },
+  { label: "Last 1", value: 1 },
 ];
 
 export default function EvalsPage() {
