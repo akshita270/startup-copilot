@@ -1,15 +1,29 @@
-# StartupAI — AI-Powered Startup Co-Pilot
+# StartupAI
 
-Generate a complete startup blueprint in under 60 seconds using a 6-agent AI pipeline. Market research, competitor analysis, revenue model, MVP plan, synthesis, and an investor pitch deck — fully automated.
+**Type a business domain, get a full startup blueprint in under 60 seconds.** A 6-agent LangGraph pipeline does the market research, competitor analysis, revenue model, MVP plan and an 11-slide pitch deck.
 
----
+[![Live demo](https://img.shields.io/badge/Live_demo-startup--copilot--eight.vercel.app-000000?style=for-the-badge&logo=vercel)](https://startup-copilot-eight.vercel.app)
+![Python](https://img.shields.io/badge/Python-3776AB?style=flat-square&logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white)
+![LangGraph](https://img.shields.io/badge/LangGraph-1C3C3C?style=flat-square)
+![React](https://img.shields.io/badge/React-20232A?style=flat-square&logo=react&logoColor=61DAFB)
+![Google Cloud Run](https://img.shields.io/badge/Cloud_Run-4285F4?style=flat-square&logo=googlecloud&logoColor=white)
 
-## Live Demo
+**Jump to:** [Quick start](#quick-start) · [Architecture](#pipeline-architecture) · [The 6 agents](#the-6-pipeline-agents) · [Roadmap](#roadmap)
 
-**Live App:** [startup-copilot-eight.vercel.app](https://startup-copilot-eight.vercel.app)  
-**Backend:** Google Cloud Run — `asia-south1` · [`/health`](https://startupai-backend-141030346502.asia-south1.run.app/health)
+<!-- DEMO GIF: record a 20-30 second screen capture (pick a domain, choose an idea, watch the agents run, open the results),
+     save it as docs/demo.gif, then replace this comment with:
+     ![StartupAI demo](docs/demo.gif) -->
 
----
+## Key features
+
+- **6 specialised agents:** Market Research and Competitor Analysis run in parallel, then Revenue Model, MVP Planner, Synthesis and Pitch Deck run in order, each building on the shared state.
+- **Real data, not guesses:** agents call tools (Tavily web search, Wikipedia and a unit-economics calculator) to pull real market and competitor data.
+- **Live progress:** every agent streams its status to the browser over SSE, backed by Redis pub/sub, with reconnect and replay.
+- **Ready-to-use output:** TAM/SAM/SOM, competitor gap analysis, revenue model, 12-week MVP plan, a startup score, and a pitch deck you can export as PDF or PPTX.
+- **Reliable by design:** retries, model fallback (Groq), rate-limit backoff and Pydantic validation on every agent output.
+- **Observable and safe:** Langfuse tracing, an admin evals dashboard, prompt-injection input guard and per-user rate limits.
+- **Deployed for real:** FastAPI on Google Cloud Run, React + Vite on Vercel, Supabase for Google login and storage. Backend health: [`/health`](https://startupai-backend-141030346502.asia-south1.run.app/health).
 
 ## Tech Stack
 
@@ -327,6 +341,23 @@ Filter by **All time / Last 10 / Last 5 / Last 1** pipeline run(s) to isolate re
 | Admin guard | Backend-enforced (not just frontend) via JWT email check |
 | Structured logs | structlog throughout, Sentry for exceptions |
 | Supabase client | Singleton via `@lru_cache` |
+
+---
+
+## Roadmap
+
+Shipped:
+
+- [x] 6-agent pipeline with parallel research steps
+- [x] Live SSE progress with reconnect and replay
+- [x] PDF and PPTX export
+- [x] Langfuse tracing and an admin evals dashboard
+- [x] Re-run a single agent without restarting the whole pipeline
+
+Next (suggested, not yet started):
+
+- [ ] Automated tests for agent output schemas and the pipeline graph
+- [ ] Judge the content quality of agent outputs (the evals dashboard today tracks success rate, latency, tokens and cost)
 
 ---
 
